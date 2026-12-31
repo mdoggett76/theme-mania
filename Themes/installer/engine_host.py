@@ -663,7 +663,12 @@ class Host:
 
 
 def serve():
-    reader, writer = sys.stdin.buffer, os.fdopen(os.dup(sys.stdout.fileno()), "wb")
+    # The talk gets handles of its own, and standard input becomes empty. On Windows, a library that is loaded while the
+    # app's pipe is being read (numpy) looks at standard input as it starts, and would wait there for the next request.
+    reader, writer = os.fdopen(os.dup(sys.stdin.fileno()), "rb"), os.fdopen(os.dup(sys.stdout.fileno()), "wb")
+    empty = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(empty, sys.stdin.fileno())
+    os.close(empty)
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())    # a stray print, here or in a child, is never part of the talk
     sys.stdout = sys.stderr
     with contextlib.suppress(Exception):
