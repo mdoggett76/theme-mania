@@ -67,7 +67,7 @@
                 <Button x:Name="ApplyButton" DockPanel.Dock="Right" Classes="primary" Content="Apply" MinWidth="110" Click="Apply_Click"/>
                 <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,14,0"/>
             </DockPanel>
-            <TextBox x:Name="LogBox" Classes="mono" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" VerticalContentAlignment="Top" AutomationProperties.Name="Log"/>
+            <TextBox x:Name="LogBox" Classes="mono" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120" VerticalContentAlignment="Top" AutomationProperties.Name="Log"/>
         </DockPanel>
 
         <StackPanel Grid.Row="3" Margin="0,8,0,0">

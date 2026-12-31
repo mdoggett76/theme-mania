@@ -22,7 +22,7 @@ public class Pc(string library)
     private static readonly string[] Order =
     [
         "WindowBlinds", "Accent", "DeskScapes", "LockScreen", "Screensaver", "CursorFX", "Icons", "Fences", "Sounds", "Terminal",
-        "Edge", "Chrome", "Firefox", "Opus", "VSCode", "NotepadPP", "Steam", "RetroMania", "SystemMania",
+        "Edge", "Chrome", "Firefox", "Opus", "VSCode", "NotepadPP", "Steam",
     ];
 
     // -------------------------------------------------- Setup-Theme.ps1
@@ -108,7 +108,7 @@ public class Pc(string library)
 
     // -------------------------------------------------- what is open
     private static readonly (string Part, string Process, string Name)[] MustClose =
-        [("Steam", "steam", "Steam"), ("RetroMania", "RetroMania", "Retro Mania"), ("SystemMania", "SystemMania", "System Mania"), ("Edge", "msedge", "Edge")];
+        [("Steam", "steam", "Steam"), ("Edge", "msedge", "Edge")];
 
     /// <summary>The programs that are open and must close for these parts to be themed.</summary>
     public virtual IReadOnlyList<string> OpenPrograms(IReadOnlyCollection<string> parts) =>
@@ -119,7 +119,7 @@ public class Pc(string library)
         var found = Process.GetProcessesByName(name);
         try
         {
-            // A background service of the same name (System Mania's, in the Services session) is not an open app.
+            // A background service of the same name (in the Services session) is not an open app.
             return found.Any(p => { try { return p.SessionId != 0; } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { return false; } });
         }
         finally { foreach (var p in found) p.Dispose(); }

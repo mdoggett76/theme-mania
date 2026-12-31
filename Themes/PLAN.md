@@ -451,3 +451,13 @@ doesn't override. Possible later: test with a shield button in a test window, or
 - Checked in Wine, with the 2.3.0 theme files: the package check, the packaged helper, the start of the program, and an
   update of an older library that keeps user themes and downloads. Not checked there: applying a theme, finding the apps
   on a PC, lighting, and the update through GitHub.
+
+## 31 Dec 2026: version 3.0.1, Retro Mania and System Mania leave the list
+
+- Both programs now have their own setting to follow Theme Mania, so they are no longer items under "Apps on this PC"
+  and no longer parts of `Setup-Theme.ps1` (`-RetroManiaLibrary` and `-SystemMania` are gone, and so is
+  `engine\retromania_theme.py`). The older notes above about those two parts no longer apply. The old part names are
+  still accepted in `-Only` and ignored, for settings saved by earlier versions.
+- The setup still writes the catalogue and sets the suite's theme, which is what the two programs follow. It now does
+  so whenever a run includes the window skin, the accent colours or the backdrop, not only with their two parts.
+- The log under Apply is taller: the list keeps 70 pixels less of the window, and the log is never under 120 pixels.

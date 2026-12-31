@@ -7,7 +7,7 @@ the rest. Reactor was the first theme. Aqua is next.
 
 | Folder | What's in it |
 |---|---|
-| `engine\` | The shared tools: skin artwork and skin, cursor, icons, Edge, Chrome, Firefox, VS Code, Notepad++, Directory Opus, Terminal, Steam, Retro Mania, plus the install scripts (`apply_icons.ps1`, `install_sounds.ps1`, `set_accent.ps1` ...) |
+| `engine\` | The shared tools: skin artwork and skin, cursor, icons, Edge, Chrome, Firefox, VS Code, Notepad++, Directory Opus, Terminal, Steam, the catalogue for the other Mania programs, plus the install scripts (`apply_icons.ps1`, `install_sounds.ps1`, `set_accent.ps1` ...) |
 | `themes\<theme>\theme.py` | Everything theme-specific: name, palette, accent shades, app colours, startup-screen colours, Fences notes |
 | `themes\<theme>\*.py` | The theme's own designed parts. Reactor has `backdrop.py` (animated backdrop) and `sounds.py` (sound scheme). A `rules.py` can replace the default Steam colour mapping (`steam_remap`, `launchbox_remap`) |
 | `app\` | The Theme Mania program (C#, Avalonia): `ThemeMania\`, and its tests in `ThemeMania.Tests\` |
@@ -33,7 +33,8 @@ powershell -ExecutionPolicy Bypass -File "D:\Projects\Theme Mania\Themes\Setup-T
   scheme, Terminal scheme, and Steam theme. Retro Mania and System Mania read every theme's
   colours from the catalogue `engine\catalogue.py` writes to `%LOCALAPPDATA%\Mania\themes.json` (their id for a theme is `tm-<slug>`), so a new theme
   needs no new version of them. The format is set out in the mania-common repository, in `docs/suite-contract.md`.
-- Setup-Theme selects the new theme wherever a script can: accent, sounds, Terminal, Steam, Retro Mania and System Mania.
+- Setup-Theme selects the new theme wherever a script can: accent, sounds, Terminal and Steam. It also makes it the Mania
+  suite's theme, which Retro Mania and System Mania wear when their own theme setting says to follow Theme Mania.
 - The rest is a click in each app, and the script lists those steps.
 - Icons: all themes share one folder, `C:\Users\Public\Documents\Theme Icons`. Shortcuts and registry entries point
   there, so a switch only swaps the `.ico` files.

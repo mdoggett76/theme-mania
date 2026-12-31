@@ -10,7 +10,7 @@ its `.reg` file. For Fences, restart Explorer afterwards.
 
 ## Quickest: switch back to the previous theme
 
-Switching back covers every part the script sets: the accent, icons, sounds, Terminal, Steam, Retro Mania, System Mania, the
+Switching back covers every part the script sets: the accent, icons, sounds, Terminal, Steam, the
 lock screen picture and the screensaver's video.
 
 ```powershell
@@ -32,8 +32,7 @@ for one click, and opens Edge's extensions page for the theme swap.
 | Windows Terminal | Copy `...LocalState_settings.json` from the setup backup folder back over Terminal's `settings.json`, or pick another colour scheme in Terminal's settings |
 | PowerShell prompt line | Delete `ThemeManiaPrompt.ps1` in `Documents\WindowsPowerShell` (and `Documents\PowerShell` if you use PowerShell 7). The line in the profile beside it then does nothing; delete that line too if you like |
 | Steam | Steam > Millennium > Themes > pick another (or the default). The previous `config.json` is in the backup folder |
-| Retro Mania | Retro Mania > Themes > pick another. The theme it used before is noted in `retromania_theme.txt` in the backup folder |
-| System Mania | System Mania > Theme > pick another. The theme it used before is noted in `systemmania_theme.txt` in the backup folder |
+| Retro Mania, System Mania | Each follows Theme Mania only when its own theme setting says so: pick another theme there |
 | Edge | `edge://extensions` > remove the theme, and remove "Theme Mania field colours" (only needed while a Theme Mania skin is applied) |
 | Chrome | `chrome://extensions` > remove the theme and "Theme Mania field colours". The setup itself changes nothing in Chrome |
 | Firefox | In the profile folder (`about:support` > Profile Folder > Open Folder), with Firefox closed: delete the line `@import url("theme-mania.css");` from `chrome\userChrome.css` and `@import url("theme-mania-content.css");` from `chrome\userContent.css`, and delete the block between `// >>> Theme Mania` and `// <<< Theme Mania` in `user.js`. Or copy `...user.js`, `...userChrome.css` and `...userContent.css` back from `backups\app_themes_<date-time>\` (files that did not exist before have no copy there: delete them). Firefox remembers the three preferences after the block is gone: in `about:config`, reset `browser.theme.toolbar-theme` and `ui.use_standins_for_native_colors` (and `toolkit.legacyUserProfileCustomizations.stylesheets` if you have no style sheets of your own) |

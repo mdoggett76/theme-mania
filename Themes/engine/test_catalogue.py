@@ -1,9 +1,8 @@
-"""Tests for catalogue.py and retromania_theme.py.  Run with:  python -I engine/test_catalogue.py
+"""Tests for catalogue.py.  Run with:  python -I engine/test_catalogue.py
 
 Everything is written to a temporary folder, never to the real shared one."""
 import json
 import os
-import sqlite3
 import sys
 import tempfile
 import threading
@@ -13,7 +12,6 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import catalogue as c  # noqa: E402
-import retromania_theme  # noqa: E402
 
 
 class Catalogue(unittest.TestCase):
@@ -89,23 +87,6 @@ class Catalogue(unittest.TestCase):
         started = time.monotonic()
         c.set_suite_theme("lava")
         self.assertGreaterEqual(time.monotonic() - started, 0.25)
-
-
-class RetroMania(unittest.TestCase):
-    def setting(self, stored):
-        with tempfile.TemporaryDirectory() as tmp:
-            con = sqlite3.connect(os.path.join(tmp, "library.db"))
-            con.execute("CREATE TABLE Setting (Key TEXT PRIMARY KEY, Value TEXT)")
-            con.execute("INSERT INTO Setting VALUES ('theme.id', ?)", (stored,))
-            con.commit()
-            retromania_theme.main(tmp, "tm-lava")
-            now = con.execute("SELECT Value FROM Setting").fetchone()[0]
-            con.close()
-            return now
-
-    def test_a_theme_is_replaced_but_following_the_suite_is_kept(self):
-        self.assertEqual(self.setting("tm-aqua"), "tm-lava")
-        self.assertEqual(self.setting("suite"), "suite")
 
 
 if __name__ == "__main__":

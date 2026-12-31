@@ -14,8 +14,6 @@ Install the ones you use. The script skips anything that isn't installed.
 | Python 3 + Pillow + numpy | `winget install Python.Python.3.12`, then `python -m pip install pillow numpy` |
 | ffmpeg | only needed to rebuild the videos: `winget install Gyan.FFmpeg` |
 | Steam + Millennium | start Steam once and sign in. Then run `shared\downloads\millennium\MillenniumInstaller-Windows.exe` and start Steam once more |
-| Retro Mania | install it and start it once. It needs a version that has the Theme Mania themes |
-| System Mania | install it. It needs a version that has the Theme Mania themes |
 | Windows Terminal | open it once so it creates its settings |
 | Google Chrome, Mozilla Firefox, Visual Studio Code, Notepad++ | optional. Open each once first, so it has its settings. VS Code Insiders and VSCodium are themed too when present |
 
@@ -27,7 +25,7 @@ powershell -ExecutionPolicy Bypass -File "D:\Projects\Theme Mania\Themes\Build-T
 
 ## 3. Run the setup
 
-Close Steam, Retro Mania and System Mania first, or let the setup close and restart them.
+Close Steam first, or let the setup close and restart it.
 Preview first; a preview changes nothing:
 
 ```powershell
@@ -56,8 +54,8 @@ What it does:
   when PowerShell is allowed to load profiles; if it is not, the summary tells you the one command that allows it
   (`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`).
 - **Steam:** builds the Millennium theme for your Steam version and selects it.
-- **Retro Mania:** selects Retro Mania's theme of the same name, unless Retro Mania is set to follow Theme Mania: then it takes the new theme by itself. Retro Mania shows it when it next starts.
-- **System Mania:** selects System Mania's theme of the same name, unless System Mania is set to follow Theme Mania: then it takes the new theme by itself. System Mania shows it when it next starts; only its window is closed and restarted, its background service keeps running.
+- **Retro Mania and System Mania:** the setup does not change them. Set each to follow Theme Mania in its own theme
+  setting, and it takes the theme whenever a run changes the window skin, the accent colours or the backdrop.
 - **Chrome:** nothing is changed in Chrome. Google Chrome (version 137 and later) no longer accepts a theme from a
   script, so the part only checks whether the theme is loaded and, if not, lists the by-hand steps (step 4 below).
 - **Firefox:** Firefox refuses themes that Mozilla has not signed, so the colours go in as style rules in your
@@ -100,10 +98,10 @@ the files they change to `backups\app_themes_<date-time>\`.
 Redo just some parts, for example after installing more apps or after a Steam update:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "D:\Projects\Theme Mania\Themes\Setup-Theme.ps1" -Theme reactor -Only Steam,RetroMania
+powershell -ExecutionPolicy Bypass -File "D:\Projects\Theme Mania\Themes\Setup-Theme.ps1" -Theme reactor -Only Steam,Terminal
 ```
 
-The parts are WindowBlinds, Accent, DeskScapes, CursorFX, Fences, Icons, Sounds, Terminal, Steam, RetroMania, SystemMania, Edge,
+The parts are WindowBlinds, Accent, DeskScapes, CursorFX, Fences, Icons, Sounds, Terminal, Steam, Edge,
 Opus, Chrome, Firefox, VSCode, NotepadPP, LockScreen and Screensaver. If Steam is somewhere else, add
 `-Steam "E:\Steam"`.
 

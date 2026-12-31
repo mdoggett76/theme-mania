@@ -185,7 +185,7 @@ public partial class MainWindow : ManiaWindow
     }
 
     /// <summary>The list is as tall as its rows up to the room the window has, less what the log needs. Beyond that it scrolls.</summary>
-    private void ShareHeight() => Middle.MaxHeight = Math.Max(300, Bounds.Height - 330);
+    private void ShareHeight() => Middle.MaxHeight = Math.Max(300, Bounds.Height - 400);
 
     private static string Megabytes(double bytes) => (bytes / 1e6).ToString("0");
 
@@ -226,7 +226,7 @@ public partial class MainWindow : ManiaWindow
             if (job.Quiet == null && await Task.Run(() => _pc.OpenPrograms(job.Parts)) is { Count: > 0 } open)
                 close = await _dialogs.Ask(this, "Close apps?",
                     $"{string.Join(", ", open)} {(open.Count == 1 ? "is" : "are")} open and must close while the theme is put in place. Each restarts by itself " +
-                    "afterwards.\n\nIf a game or download is running in Steam, a game in Retro Mania, or a scan or test in System Mania, choose No.\n\nClose them now?");
+                    "afterwards.\n\nIf a game or download is running in Steam, choose No.\n\nClose them now?");
             var parts = await Download(job);
             if (parts.Count > 0)
             {

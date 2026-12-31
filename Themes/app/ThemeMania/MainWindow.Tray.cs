@@ -13,8 +13,8 @@ public sealed record QuietChange(string Why, bool Scheduled, IReadOnlyList<strin
 /// The notification area, the schedule and the device lights.
 ///
 /// A theme chosen from the icon's menu, or by the schedule, is applied by the same Apply as the button, quietly: the parts are
-/// the ones ticked the last time Apply was pressed (of those that are ready now), nobody is asked anything, an open Steam,
-/// Edge, Retro Mania or System Mania is left alone, and the result is a notification and a line in theme_changes.log. Only one
+/// the ones ticked the last time Apply was pressed (of those that are ready now), nobody is asked anything, an open Steam or
+/// Edge is left alone, and the result is a notification and a line in theme_changes.log. Only one
 /// theme is ever being applied: a second request is refused, and the schedule looks again later. The same goes while one of the
 /// app's own windows is open (the theme creator may be building), and the schedule also waits while a full-screen application
 /// has the screen.

@@ -9,16 +9,14 @@
   -DryRun       show what would happen, change nothing
   -Check        report each part as JSON (installed / ready / why not) and stop - used by the installer app
   -Only a,b     run only some parts: WindowBlinds, Accent, DeskScapes, CursorFX, Fences, Icons, Sounds, Terminal,
-                Steam, RetroMania, SystemMania, Edge, Opus, Chrome, Firefox, VSCode, NotepadPP, LockScreen, Screensaver
+                Steam, Edge, Opus, Chrome, Firefox, VSCode, NotepadPP, LockScreen, Screensaver
   -Monitors     all (default) or primary: which screens get the animated backdrop (DeskScapes part) and the
                 screensaver's video (Screensaver part). primary = the main screen only; with DeskScapes the other
                 screens keep the backdrop they have, with the screensaver they show the theme's plain dark colour
-  -RetroManiaLibrary  Retro Mania's library folder (default: found from Retro Mania's own settings)
   -Steam        Steam folder (default: read from the registry, else D:\Steam)
-  -SystemMania  System Mania's SystemMania.exe (default: the open copy, else the installed one)
   -NoElevate    don't ask for administrator rights (the folder/drive icon part will then fail)
-  -CloseApps    close Steam, Retro Mania, System Mania and Edge without asking if they are open (each is restarted after its
-                theme is in place). Without it you are asked first; with no one to ask, an open app's part is skipped.
+  -CloseApps    close Steam and Edge without asking if they are open (each is restarted after its theme is
+                in place). Without it you are asked first; with no one to ask, an open app's part is skipped.
 
   The script asks for administrator rights (needed for folder/drive icons). It is safe to run again: parts that
   are already applied are skipped, and every file it replaces is first copied to backups\setup_<theme>_<date-time>
@@ -35,106 +33,20 @@ param(
   [Alias('CloseEdge')][switch]$CloseApps,
   [string[]]$Only,
   [ValidateSet('all', 'primary')][string]$Monitors = 'all',
-  [string]$RetroManiaLibrary = '',
-  [string]$SystemMania = '',
   [string]$Steam = ''
 )
 $ErrorActionPreference = 'Stop'
 if ($Only) { $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 $Lib = $PSScriptRoot
-# Retro Mania: where it is installed (from its Start menu shortcut) and where it keeps its library, the way it
-# looks itself: the folder named in %APPDATA%\RetroMania\location.json, a Library folder inside the install folder,
-# else %LOCALAPPDATA%\RetroMania Library
-$RetroRoot = $null; $RetroExe = $null
-$lnk = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu", "$env:ProgramData\Microsoft\Windows\Start Menu" -Recurse -Filter 'Retro Mania.lnk' -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($lnk) {
-  $tgt = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk.FullName).TargetPath
-  if ($tgt -and (Test-Path $tgt)) {
-    $RetroExe = $tgt; $RetroRoot = Split-Path $tgt
-    if ((Split-Path $RetroRoot -Leaf) -eq 'current') { $RetroRoot = Split-Path $RetroRoot }
-  }
-}
-if (-not $RetroManiaLibrary) {
-  $ptr = Join-Path $env:APPDATA 'RetroMania\location.json'
-  if (Test-Path $ptr) { try { $RetroManiaLibrary = (Get-Content $ptr -Raw | ConvertFrom-Json).DataFolder } catch { } }
-  if (-not $RetroManiaLibrary -and $RetroRoot -and (Test-Path (Join-Path $RetroRoot 'Library'))) { $RetroManiaLibrary = Join-Path $RetroRoot 'Library' }
-  if (-not $RetroManiaLibrary) { $RetroManiaLibrary = Join-Path $env:LOCALAPPDATA 'RetroMania Library' }
-}
-# Programs with Mania.Common.dll beside them read their Theme Mania themes from the suite's catalogue
-# (engine\catalogue.py), with a copy of the shipped ones inside the DLL. Older ones have the themes built in.
-$SuiteFolder = if ($env:MANIA_SHARED) { $env:MANIA_SHARED } else { Join-Path $env:LOCALAPPDATA 'Mania' }
-function Test-Catalogue($folder, $id) {
-  $dll = Join-Path $folder 'Mania.Common.dll'
-  if (-not (Test-Path $dll)) { return $false }
-  $entry = '"id": "' + ($id -replace '^tm-', '') + '"'
-  $shared = Join-Path $SuiteFolder 'themes.json'
-  if ((Test-Path $shared) -and [IO.File]::ReadAllText($shared).Contains($entry)) { return $true }
-  return [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($dll)).Contains($entry)
-}
-function Test-RetroTheme($name, $id) {             # does this Retro Mania have the theme: built in, or one of the user's own
-  if (Test-Path ([IO.Path]::Combine($RetroManiaLibrary, 'Themes', $id))) { return $true }
-  if ($RetroRoot -and (Test-Catalogue (Join-Path $RetroRoot 'current') $id)) { return $true }
-  $dll = if ($RetroRoot) { [IO.Path]::Combine($RetroRoot, 'current\RetroMania.Core.dll') } else { $null }
-  if (-not $dll -or -not (Test-Path $dll)) { return $false }
-  $l1 = [Text.Encoding]::GetEncoding(28591)        # .NET keeps its strings as UTF-16: look for those bytes, wherever they start
-  $text = $l1.GetString([IO.File]::ReadAllBytes($dll))
-  function Has($t) { $text.Contains($l1.GetString([Text.Encoding]::Unicode.GetBytes($t))) }
-  return (Has 'tm-') -and (Has $name)
-}
-# System Mania: it keeps the look in use as "Theme" in %LOCALAPPDATA%\SystemManiaData\settings.json ("tm-<slug>" for
-# its built-in Theme Mania themes) and reads it when it starts. Its background service has the same process name and
-# runs in session 0: that one is never touched. The copy that counts is the open one, else the installed one.
-$SysManiaSettings = Join-Path $env:LOCALAPPDATA 'SystemManiaData\settings.json'
-$SysManiaInstalled = $null
-$lnk = Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu", "$env:ProgramData\Microsoft\Windows\Start Menu" -Recurse -Filter 'System Mania.lnk' -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($lnk) {
-  $tgt = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk.FullName).TargetPath
-  if ($tgt -and (Test-Path $tgt)) { $SysManiaInstalled = $tgt }
-}
-if (-not $SysManiaInstalled) {
-  $tgt = Join-Path $env:LOCALAPPDATA 'SystemMania\current\SystemMania.exe'
-  if (Test-Path $tgt) { $SysManiaInstalled = $tgt }
-}
-function SysManiaOpen { @(Get-Process -Name 'SystemMania' -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -ne 0 }) }
-function Get-SysManiaExe {
-  if ($SystemMania) { if (Test-Path $SystemMania) { return $SystemMania } else { return $null } }
-  $open = SysManiaOpen | Where-Object { $_.Path } | Select-Object -First 1
-  if ($open) { $open.Path } else { $SysManiaInstalled }
-}
-function Test-SysManiaTheme($name, $exe, $id) {    # does this System Mania have the theme
-  if ($exe -and (Test-Catalogue (Split-Path $exe) $id)) { return $true }
-  $dll = if ($exe) { Join-Path (Split-Path $exe) 'SystemMania.dll' } else { $null }
-  if (-not $dll -or -not (Test-Path $dll)) { return $false }
-  $l1 = [Text.Encoding]::GetEncoding(28591)
-  $text = $l1.GetString([IO.File]::ReadAllBytes($dll))
-  function Has($t) { $text.Contains($l1.GetString([Text.Encoding]::Unicode.GetBytes($t))) }
-  return (Has 'tm-') -and (Has $name)
-}
-function Set-SysManiaTheme($id) {                  # writes the id, returns the one that was set before
-  $enc = New-Object System.Text.UTF8Encoding($false)
-  if (-not (Test-Path $SysManiaSettings)) {
-    [void](New-Item -ItemType Directory -Force (Split-Path $SysManiaSettings))
-    [IO.File]::WriteAllText($SysManiaSettings, "{`r`n  `"Theme`": `"$id`"`r`n}", $enc)
-    return 'windows'
-  }
-  $s = [IO.File]::ReadAllText($SysManiaSettings)
-  $m = [regex]::Match($s, '"Theme"\s*:\s*"([^"]*)"')   # "Theme" is the first value in the file
-  if ($m.Success) {
-    if ($m.Groups[1].Value -eq 'suite') { return 'suite' }   # it follows the suite theme, which is set further down
-    $new = $s.Substring(0, $m.Index) + "`"Theme`": `"$id`"" + $s.Substring($m.Index + $m.Length)
-    [IO.File]::WriteAllText($SysManiaSettings, $new, $enc)
-    return $m.Groups[1].Value
-  }
-  $i = $s.IndexOf('{')
-  if ($i -lt 0) { throw "System Mania's settings file is not as expected: $SysManiaSettings" }
-  $comma = if ($s.Substring($i + 1).TrimStart().StartsWith('}')) { '' } else { ',' }
-  [IO.File]::WriteAllText($SysManiaSettings, $s.Insert($i + 1, "`r`n  `"Theme`": `"$id`"$comma"), $enc)
-  return 'windows'
-}
 $Engine = Join-Path $Lib 'engine'
 $slug = $Theme.ToLower()
 $Build = Join-Path $Lib "build\$slug"
-$AllParts = 'WindowBlinds', 'Accent', 'DeskScapes', 'CursorFX', 'Fences', 'Icons', 'Sounds', 'Terminal', 'Steam', 'RetroMania', 'SystemMania', 'Edge', 'Opus', 'Chrome', 'Firefox', 'VSCode', 'NotepadPP', 'LockScreen', 'Screensaver'
+$AllParts = 'WindowBlinds', 'Accent', 'DeskScapes', 'CursorFX', 'Fences', 'Icons', 'Sounds', 'Terminal', 'Steam', 'Edge', 'Opus', 'Chrome', 'Firefox', 'VSCode', 'NotepadPP', 'LockScreen', 'Screensaver'
+# Retro Mania and System Mania were parts up to 3.0.0. They now follow the Mania suite's theme by their own setting.
+if ($Only) {
+  $Only = @($Only | Where-Object { $_ -notin 'RetroMania', 'SystemMania' })
+  if (-not $Only) { Write-Host 'Retro Mania and System Mania are no longer parts: set each to follow Theme Mania in its own theme setting.'; return }
+}
 foreach ($o in $Only) { if ($AllParts -notcontains $o) { throw "Unknown part '$o'. Parts: $($AllParts -join ', ')" } }
 if (-not (Test-Path (Join-Path $Build 'theme.json'))) {
   throw "Theme '$Theme' is not built ($Build\theme.json missing). Run:  Build-Theme.ps1 -Theme $slug"
@@ -181,12 +93,6 @@ if ($Check) {
   $stInst = Test-Path ([IO.Path]::Combine($st, 'steamui\css'))
   $mil = Test-Path ([IO.Path]::Combine($st, 'millennium'))
   Row 'Steam' 'Steam (Millennium)' $stInst ($mil -and $py) $(if (-not $stInst) { 'Install Steam' } elseif (-not $mil) { 'Install the Millennium add-on' } elseif (-not $py) { 'Needs Python with Pillow' } elseif (Proc 'steam') { 'Steam closes and restarts' } else { '' })
-  $rmInst = Test-Path ([IO.Path]::Combine($RetroManiaLibrary, 'library.db'))
-  $rmTheme = $rmInst -and (Test-RetroTheme $ThemeName "tm-$slug")
-  Row 'RetroMania' 'Retro Mania' $rmInst ($rmTheme -and $py) $(if (-not $rmInst) { 'Install Retro Mania and start it once' } elseif (-not $rmTheme) { "This Retro Mania has no $ThemeName theme yet: update Retro Mania" } elseif (-not $py) { 'Needs Python' } elseif (Proc 'RetroMania') { 'Closes and restarts' } else { '' })
-  $smExe = Get-SysManiaExe
-  $smTheme = $smExe -and (Test-SysManiaTheme $ThemeName $smExe "tm-$slug")
-  Row 'SystemMania' 'System Mania' ([bool]$smExe) ([bool]$smTheme) $(if (-not $smExe) { 'Install System Mania' } elseif (-not $smTheme) { "This System Mania has no $ThemeName theme yet: update System Mania" } elseif (SysManiaOpen) { 'Closes and restarts' } else { '' })
   $edge = (Test-Path "$pf86\Microsoft\Edge\Application\msedge.exe") -or (Test-Path "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
   Row 'Edge' 'Microsoft Edge' $edge $true $(if (-not $edge) { 'Install Microsoft Edge' } else { 'Edge restarts to load the theme' })
   $dop = Test-Path (Join-Path $env:ProgramFiles 'GPSoftware\Directory Opus\dopus.exe')
@@ -222,9 +128,7 @@ $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIden
   [Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $DryRun -and -not $NoElevate -and -not $isAdmin) {
   $argList = @('-NoExit', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Theme', $slug)
-  if ($RetroManiaLibrary) { $argList += @('-RetroManiaLibrary', "`"$RetroManiaLibrary`"") }
   if ($Steam) { $argList += @('-Steam', "`"$Steam`"") }
-  if ($SystemMania) { $argList += @('-SystemMania', "`"$SystemMania`"") }
   if ($Only) { $argList += @('-Only', ($Only -join ',')) }
   if ($CloseApps) { $argList += '-CloseApps' }
   if ($Monitors -ne 'all') { $argList += @('-Monitors', $Monitors) }
@@ -322,7 +226,7 @@ $havePython = $false
 if ($env:THEME_PYTHON) { $havePython = $true; Say "Python: the installer's built-in runner" }
 else { try { $v = & python -I -c "import PIL, sys; print(sys.version.split()[0], PIL.__version__)" 2>$null; if ($LASTEXITCODE -eq 0) { $havePython = $true; Say "Python $v (with Pillow)" } } catch { } }
 if (-not $havePython) {
-  Say 'Python 3 with Pillow not found. Terminal, Steam and Retro Mania parts need it:' 'Yellow'
+  Say 'Python 3 with Pillow not found. The Terminal and Steam parts and the theme of the Mania suite need it:' 'Yellow'
   Say '    winget install Python.Python.3.12   then   python -m pip install pillow numpy' 'Yellow'
 }
 foreach ($p in "$ThemeName.wba", "$ThemeName.CursorFX", 'icons\out\system', 'edge_theme') {   # backdrop, sounds, startup video: checked by their parts (the packaged installer downloads them)
@@ -330,9 +234,9 @@ foreach ($p in "$ThemeName.wba", "$ThemeName.CursorFX", 'icons\out\system', 'edg
 }
 
 # ---------- the Mania suite ----------
-# The other Mania programs read their themes from the catalogue, and the ones set to follow the suite wear its theme.
-# Before their parts, which restart them.
-if ($havePython -and ((Want 'RetroMania') -or (Want 'SystemMania'))) {
+# Retro Mania and System Mania read the themes from the catalogue, and when their own theme setting says to follow
+# Theme Mania they wear the suite's theme. It is set whenever a run changes how Windows itself looks.
+if ($havePython -and ((Want 'WindowBlinds') -or (Want 'Accent') -or (Want 'DeskScapes'))) {
   try { Act "write the theme catalogue and make $ThemeName the Mania suite's theme" { Py (Join-Path $Engine 'catalogue.py') --suite-theme $slug | Out-Null } }
   catch { Say "    The Mania suite's theme was not set: $($_.Exception.Message)" 'Yellow' }
 }
@@ -641,58 +545,6 @@ Part 'Steam' {
     $Manual.Add("Steam: start Steam, then Steam menu > Millennium > Settings > Themes > pick ""$ThemeName"".")
   }
   if ($steamWasOpen) { Act 'start Steam again' { Start-AsUser $steamExe } }
-}
-
-# ---------- Retro Mania ----------
-Part 'RetroMania' {
-  $id = "tm-$slug"
-  if (-not (Test-Path ([IO.Path]::Combine($RetroManiaLibrary, 'library.db')))) { Result 'RetroMania' 'skipped' "Retro Mania's library not found at $RetroManiaLibrary (install Retro Mania and start it once)"; return }
-  if (-not (Test-RetroTheme $ThemeName $id)) {
-    Result 'RetroMania' 'skipped' "this Retro Mania has no $ThemeName theme yet"
-    $Manual.Add("Retro Mania: update Retro Mania to a version that has the $ThemeName theme, then run  Setup-Theme.ps1 -Theme $slug -Only RetroMania  again.")
-    return
-  }
-  if (-not $havePython) { Result 'RetroMania' 'skipped' 'needs Python'; return }
-  # Retro Mania reads its theme when it starts. If it is open and you'd rather not close it, the theme is still
-  # set and shows the next time it starts.
-  $rmWasOpen = [bool](Running 'RetroMania')
-  $rmClosed = Close-App 'Retro Mania' @('RetroMania') { Close-Windows @('RetroMania') } 'It shows its new theme when it starts (if a game is running, answer n).'
-  Act "make $ThemeName the Retro Mania theme" {
-    $was = Py (Join-Path $Engine 'retromania_theme.py') $RetroManiaLibrary $id | Select-Object -Last 1
-    "Retro Mania theme before this run: $($was -replace '^previous=', '')" | Out-File (Join-Path $BackupDir 'retromania_theme.txt') -Encoding utf8
-  }
-  if ($rmWasOpen -and $rmClosed -and $RetroExe) {
-    Act 'start Retro Mania again' { Start-AsUser $RetroExe }
-    Result 'RetroMania' 'done' "$ThemeName theme selected, Retro Mania restarted"
-  } elseif ($rmWasOpen -and -not $rmClosed) {
-    Result 'RetroMania' 'done' "$ThemeName theme selected: it shows the next time Retro Mania starts"
-  } else { Result 'RetroMania' 'done' "$ThemeName theme selected" }
-}
-
-# ---------- System Mania ----------
-Part 'SystemMania' {
-  $id = "tm-$slug"
-  $smExe = Get-SysManiaExe
-  if (-not $smExe) { Result 'SystemMania' 'skipped' 'System Mania not found (install it)'; return }
-  if (-not (Test-SysManiaTheme $ThemeName $smExe $id)) {
-    Result 'SystemMania' 'skipped' "this System Mania has no $ThemeName theme yet"
-    $Manual.Add("System Mania: update System Mania to a version that has the $ThemeName theme, then run  Setup-Theme.ps1 -Theme $slug -Only SystemMania  again.")
-    return
-  }
-  # System Mania reads its theme when it starts, and an open copy writes its own choice back when a setting is saved.
-  # Only the window you see is closed: its background service keeps running.
-  $smWasOpen = [bool](SysManiaOpen)
-  $smClosed = Close-App 'System Mania' @('SystemMania') { SysManiaOpen | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [void]$_.CloseMainWindow() } } 'It shows its new theme when it starts (if a scan or test is running, answer n).' { SysManiaOpen }
-  Act "make $ThemeName the System Mania theme" {
-    $was = Set-SysManiaTheme $id
-    "System Mania theme before this run: $was" | Out-File (Join-Path $BackupDir 'systemmania_theme.txt') -Encoding utf8
-  }
-  if ($smWasOpen -and $smClosed) {
-    Act 'start System Mania again' { Start-AsUser $smExe }
-    Result 'SystemMania' 'done' "$ThemeName theme selected, System Mania restarted"
-  } elseif ($smWasOpen -and -not $smClosed) {
-    Result 'SystemMania' 'done' "$ThemeName theme selected: it shows the next time System Mania starts"
-  } else { Result 'SystemMania' 'done' "$ThemeName theme selected" }
 }
 
 # ---------- things only you can do ----------
