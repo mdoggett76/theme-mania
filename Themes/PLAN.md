@@ -68,8 +68,8 @@ The PC doesn't need Python or anything else from this project.
 
 ### How it's built
 
-- **The app:** one Python program built into an .exe with PyInstaller (Pillow and numpy go inside it). The window uses
-  Python's own toolkit (tkinter), styled to match the selected theme.
+- **The app:** a C#/Avalonia program with a Python helper built into an .exe with PyInstaller (up to 2.3.0 it was one
+  Python program with a tkinter window). See "version 3.0.0" at the end.
 - **The engine stays the engine:** each part becomes a unit with three jobs, *check*, *apply* and *manual steps*. The
   app and `Setup-Theme.ps1` both drive the same units, so behaviour can't drift between them. Phases 1-5 are built
   in that shape as we go.
@@ -436,3 +436,18 @@ doesn't override. Possible later: test with a shield button in a test window, or
 - Checked on Windows before the release: all test suites pass; the one test skipped here (starting Ollama, whose
   stand-in is a shell script) was done by hand with a stand-in exe: started with "serve", stopped again on exit.
   Not checked: a real Ollama installed by Retro Mania, and reading a key Retro Mania saved.
+
+## Version 3.0.0, the program in C# and Avalonia (stage 3 of the suite plan)
+
+- The program is `app\ThemeMania` (C#). It replaces theme_mania.py and the other window, tray, schedule, settings and
+  update modules named in older notes above. The theme engine, theme creator, AI and lighting code stay in Python and
+  run as a helper, `installer\engine_host.py` (packaged as `python\ThemeManiaEngine.exe`).
+- The package has the program at its top, the helper in `python\` and the library in `library\`. The library is still
+  copied to `%LOCALAPPDATA%\ThemeMania\library` (or where `location.json` says) when the version changes.
+- Fixed: in 2.1.1 to 2.3.0 the installed theme creator worked in the program folder instead of the library, so themes
+  made there did not show in the list and were lost at the next update. The program now tells the helper which library
+  to use (`THEME_MANIA_LIBRARY`). Before updating from those versions, copy any `my-*` folder out of
+  `%LOCALAPPDATA%\ThemeManiaApp\current\themes` and `...\current\build`.
+- Checked in Wine, with the 2.3.0 theme files: the package check, the packaged helper, the start of the program, and an
+  update of an older library that keeps user themes and downloads. Not checked there: applying a theme, finding the apps
+  on a PC, lighting, and the update through GitHub.
