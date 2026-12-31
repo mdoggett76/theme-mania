@@ -11,6 +11,7 @@ NAME = "Flight"
 AUTHOR = "Mark Doggett"
 WORDMARK = "FLIGHT"
 DESCRIPTION = "Sky theme in cloud white, sky blue and slate storm-grey, matching the Flight WindowBlinds skin."
+ABOUT = "Sky blue to cloud white on storm grey"
 TAGS = ["dark", "blue", "white", "sky"]
 SKIN_NOTES = "original cloudscape artwork"
 SKIN_CATEGORY = "Nature"

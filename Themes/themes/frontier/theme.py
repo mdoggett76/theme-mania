@@ -10,6 +10,7 @@ NAME = "Frontier"
 AUTHOR = "Mark Doggett"
 WORDMARK = "FRONTIER"
 DESCRIPTION = "Orbital space-station theme in red, gunmetal and white, matching the Frontier WindowBlinds skin."
+ABOUT = "Hull white to signal red on gunmetal"
 TAGS = ["dark", "red", "space"]
 SKIN_NOTES = "original space-station artwork"
 SKIN_CATEGORY = "Sci-Fi"

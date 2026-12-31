@@ -11,6 +11,7 @@ NAME = "Nightmare"
 AUTHOR = "Mark Doggett"
 WORDMARK = "NIGHTMARE"
 DESCRIPTION = "Spooky night theme in spectral purple, midnight blue and haunted black, matching the Nightmare WindowBlinds skin."
+ABOUT = "Spectral purple to midnight blue"
 TAGS = ["dark", "purple", "blue", "spooky"]
 SKIN_NOTES = "original haunted-forest artwork"
 SKIN_CATEGORY = "Fantasy"

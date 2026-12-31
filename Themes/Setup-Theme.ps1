@@ -60,8 +60,20 @@ if (-not $RetroManiaLibrary) {
   if (-not $RetroManiaLibrary -and $RetroRoot -and (Test-Path (Join-Path $RetroRoot 'Library'))) { $RetroManiaLibrary = Join-Path $RetroRoot 'Library' }
   if (-not $RetroManiaLibrary) { $RetroManiaLibrary = Join-Path $env:LOCALAPPDATA 'RetroMania Library' }
 }
+# Programs with Mania.Common.dll beside them read their Theme Mania themes from the suite's catalogue
+# (engine\catalogue.py), with a copy of the shipped ones inside the DLL. Older ones have the themes built in.
+$SuiteFolder = if ($env:MANIA_SHARED) { $env:MANIA_SHARED } else { Join-Path $env:LOCALAPPDATA 'Mania' }
+function Test-Catalogue($folder, $id) {
+  $dll = Join-Path $folder 'Mania.Common.dll'
+  if (-not (Test-Path $dll)) { return $false }
+  $entry = '"id": "' + ($id -replace '^tm-', '') + '"'
+  $shared = Join-Path $SuiteFolder 'themes.json'
+  if ((Test-Path $shared) -and [IO.File]::ReadAllText($shared).Contains($entry)) { return $true }
+  return [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($dll)).Contains($entry)
+}
 function Test-RetroTheme($name, $id) {             # does this Retro Mania have the theme: built in, or one of the user's own
   if (Test-Path ([IO.Path]::Combine($RetroManiaLibrary, 'Themes', $id))) { return $true }
+  if ($RetroRoot -and (Test-Catalogue (Join-Path $RetroRoot 'current') $id)) { return $true }
   $dll = if ($RetroRoot) { [IO.Path]::Combine($RetroRoot, 'current\RetroMania.Core.dll') } else { $null }
   if (-not $dll -or -not (Test-Path $dll)) { return $false }
   $l1 = [Text.Encoding]::GetEncoding(28591)        # .NET keeps its strings as UTF-16: look for those bytes, wherever they start
@@ -89,7 +101,8 @@ function Get-SysManiaExe {
   $open = SysManiaOpen | Where-Object { $_.Path } | Select-Object -First 1
   if ($open) { $open.Path } else { $SysManiaInstalled }
 }
-function Test-SysManiaTheme($name, $exe) {         # does this System Mania have the theme built in
+function Test-SysManiaTheme($name, $exe, $id) {    # does this System Mania have the theme
+  if ($exe -and (Test-Catalogue (Split-Path $exe) $id)) { return $true }
   $dll = if ($exe) { Join-Path (Split-Path $exe) 'SystemMania.dll' } else { $null }
   if (-not $dll -or -not (Test-Path $dll)) { return $false }
   $l1 = [Text.Encoding]::GetEncoding(28591)
@@ -107,6 +120,7 @@ function Set-SysManiaTheme($id) {                  # writes the id, returns the 
   $s = [IO.File]::ReadAllText($SysManiaSettings)
   $m = [regex]::Match($s, '"Theme"\s*:\s*"([^"]*)"')   # "Theme" is the first value in the file
   if ($m.Success) {
+    if ($m.Groups[1].Value -eq 'suite') { return 'suite' }   # it follows the suite theme, which is set further down
     $new = $s.Substring(0, $m.Index) + "`"Theme`": `"$id`"" + $s.Substring($m.Index + $m.Length)
     [IO.File]::WriteAllText($SysManiaSettings, $new, $enc)
     return $m.Groups[1].Value
@@ -171,7 +185,7 @@ if ($Check) {
   $rmTheme = $rmInst -and (Test-RetroTheme $ThemeName "tm-$slug")
   Row 'RetroMania' 'Retro Mania' $rmInst ($rmTheme -and $py) $(if (-not $rmInst) { 'Install Retro Mania and start it once' } elseif (-not $rmTheme) { "This Retro Mania has no $ThemeName theme yet: update Retro Mania" } elseif (-not $py) { 'Needs Python' } elseif (Proc 'RetroMania') { 'Closes and restarts' } else { '' })
   $smExe = Get-SysManiaExe
-  $smTheme = $smExe -and (Test-SysManiaTheme $ThemeName $smExe)
+  $smTheme = $smExe -and (Test-SysManiaTheme $ThemeName $smExe "tm-$slug")
   Row 'SystemMania' 'System Mania' ([bool]$smExe) ([bool]$smTheme) $(if (-not $smExe) { 'Install System Mania' } elseif (-not $smTheme) { "This System Mania has no $ThemeName theme yet: update System Mania" } elseif (SysManiaOpen) { 'Closes and restarts' } else { '' })
   $edge = (Test-Path "$pf86\Microsoft\Edge\Application\msedge.exe") -or (Test-Path "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
   Row 'Edge' 'Microsoft Edge' $edge $true $(if (-not $edge) { 'Install Microsoft Edge' } else { 'Edge restarts to load the theme' })
@@ -313,6 +327,14 @@ if (-not $havePython) {
 }
 foreach ($p in "$ThemeName.wba", "$ThemeName.CursorFX", 'icons\out\system', 'edge_theme') {   # backdrop, sounds, startup video: checked by their parts (the packaged installer downloads them)
   if (-not (Test-Path (Join-Path $Build $p))) { Say "Missing build\$slug\$p - run Build-Theme.ps1 -Theme $slug first." 'Red' }
+}
+
+# ---------- the Mania suite ----------
+# The other Mania programs read their themes from the catalogue, and the ones set to follow the suite wear its theme.
+# Before their parts, which restart them.
+if ($havePython -and ((Want 'RetroMania') -or (Want 'SystemMania'))) {
+  try { Act "write the theme catalogue and make $ThemeName the Mania suite's theme" { Py (Join-Path $Engine 'catalogue.py') --suite-theme $slug | Out-Null } }
+  catch { Say "    The Mania suite's theme was not set: $($_.Exception.Message)" 'Yellow' }
 }
 
 # ---------- WindowBlinds skin ----------
@@ -652,7 +674,7 @@ Part 'SystemMania' {
   $id = "tm-$slug"
   $smExe = Get-SysManiaExe
   if (-not $smExe) { Result 'SystemMania' 'skipped' 'System Mania not found (install it)'; return }
-  if (-not (Test-SysManiaTheme $ThemeName $smExe)) {
+  if (-not (Test-SysManiaTheme $ThemeName $smExe $id)) {
     Result 'SystemMania' 'skipped' "this System Mania has no $ThemeName theme yet"
     $Manual.Add("System Mania: update System Mania to a version that has the $ThemeName theme, then run  Setup-Theme.ps1 -Theme $slug -Only SystemMania  again.")
     return

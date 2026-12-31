@@ -10,6 +10,7 @@ NAME = "Jungle"
 AUTHOR = "Mark Doggett"
 WORDMARK = "JUNGLE"
 DESCRIPTION = "Rainforest green theme matching the Jungle WindowBlinds skin."
+ABOUT = "Sunlit leaf to deep emerald"
 TAGS = ["dark", "green", "nature"]
 SKIN_NOTES = "original rainforest green artwork"
 SKIN_CATEGORY = "Nature"

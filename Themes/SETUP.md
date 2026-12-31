@@ -56,8 +56,8 @@ What it does:
   when PowerShell is allowed to load profiles; if it is not, the summary tells you the one command that allows it
   (`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`).
 - **Steam:** builds the Millennium theme for your Steam version and selects it.
-- **Retro Mania:** selects Retro Mania's own theme of the same name. Retro Mania shows it when it next starts.
-- **System Mania:** selects System Mania's own theme of the same name. System Mania shows it when it next starts; only its window is closed and restarted, its background service keeps running.
+- **Retro Mania:** selects Retro Mania's theme of the same name, unless Retro Mania is set to follow Theme Mania: then it takes the new theme by itself. Retro Mania shows it when it next starts.
+- **System Mania:** selects System Mania's theme of the same name, unless System Mania is set to follow Theme Mania: then it takes the new theme by itself. System Mania shows it when it next starts; only its window is closed and restarted, its background service keeps running.
 - **Chrome:** nothing is changed in Chrome. Google Chrome (version 137 and later) no longer accepts a theme from a
   script, so the part only checks whether the theme is loaded and, if not, lists the by-hand steps (step 4 below).
 - **Firefox:** Firefox refuses themes that Mozilla has not signed, so the colours go in as style rules in your

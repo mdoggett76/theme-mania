@@ -28,7 +28,9 @@ powershell -ExecutionPolicy Bypass -File "D:\Projects\Theme Mania\Themes\Setup-T
 ## Switching themes
 
 - Every theme installs side by side under its own name: WindowBlinds skin, CursorFX cursor, DeskScapes video, sound
-  scheme, Terminal scheme, and Steam theme. Retro Mania and System Mania each have their own built-in theme for each Theme Mania theme (id `tm-<slug>`).
+  scheme, Terminal scheme, and Steam theme. Retro Mania and System Mania read every theme's
+  colours from the catalogue `engine\catalogue.py` writes to `%LOCALAPPDATA%\Mania\themes.json` (their id for a theme is `tm-<slug>`), so a new theme
+  needs no new version of them. The format is set out in the mania-common repository, in `docs/suite-contract.md`.
 - Setup-Theme selects the new theme wherever a script can: accent, sounds, Terminal, Steam, Retro Mania and System Mania.
 - The rest is a click in each app, and the script lists those steps.
 - Icons: all themes share one folder, `C:\Users\Public\Documents\Theme Icons`. Shortcuts and registry entries point

@@ -71,6 +71,7 @@ PUBLISH = os.path.join(OUT, "publish")
 TMP = tempfile.mkdtemp(prefix="tm_frozen_selftest_")
 os.environ["THEME_MANIA_SETTINGS"] = os.path.join(TMP, "settings.json")       # never the real settings
 os.environ["THEME_MANIA_STARTUP"] = os.path.join(TMP, "Startup")              # never the real Startup folder
+os.environ["MANIA_SHARED"] = os.path.join(TMP, "Mania")                       # never the Mania suite's real shared folder
 os.environ["THEME_MANIA_ASSET_BASE"] = "file:///" + PUBLISH.replace("\\", "/").replace(" ", "%20")   # read by assets.py
 os.environ.pop("THEME_FFMPEG", None)
 
@@ -473,6 +474,20 @@ def windows():
     check(hasattr(velopack, "UpdateManager") and hasattr(velopack, "GithubSource"), "Velopack's update manager is in the package")
     check(not paths.installed() and os.path.normcase(tm.LIB) == os.path.normcase(EXE_DIR),
           "a copy that Velopack did not install uses the folder of the exe as its library")
+    # the theme catalogue for the other Mania programs (suite.py, engine\\catalogue.py), written to the test folder
+    import json as _json
+    import suite
+    done = suite.refresh(tm.LIB, rel.get("version"))
+    shared = os.environ["MANIA_SHARED"]
+    try:
+        cat = _json.load(open(os.path.join(shared, "themes.json"), encoding="utf-8"))
+        reg = _json.load(open(os.path.join(shared, "suite.json"), encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        cat, reg = {"themes": []}, {"error": repr(e)}
+    check(done and len(cat["themes"]) >= 15 and all(len(t["colours"]) == 19 for t in cat["themes"]),
+          f"the theme catalogue is written for the other Mania programs ({len(cat['themes'])} themes)")
+    check(reg.get("programs", {}).get("theme-mania", {}).get("version") == rel.get("version"),
+          "Theme Mania notes itself in the Mania suite's register", str(reg)[:200])
     label = tm.version_label()
     check(label.startswith("V") and app.version.cget("text") == label, f"the window shows the version in its corner ({label})")
     return tm, app, root, settle

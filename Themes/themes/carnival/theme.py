@@ -12,6 +12,7 @@ NAME = "Carnival"
 AUTHOR = "Mark Doggett"
 WORDMARK = "CARNIVAL"
 DESCRIPTION = "Circus and funfair theme in yellows, oranges and reds, matching the Carnival WindowBlinds skin."
+ABOUT = "Big-top yellow to red on dusk maroon"
 TAGS = ['dark', 'yellow', 'red', 'orange', 'fun']
 SKIN_NOTES = "original circus and funfair artwork"
 SKIN_CATEGORY = "Fantasy"

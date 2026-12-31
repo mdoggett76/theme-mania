@@ -13,6 +13,7 @@ NAME = "Eclipse"
 AUTHOR = "Mark Doggett"
 WORDMARK = "ECLIPSE"
 DESCRIPTION = "Total-eclipse theme in corona yellows and oranges on near black, matching the Eclipse WindowBlinds skin."
+ABOUT = "Corona gold to deep orange on warm black"
 TAGS = ['dark', 'yellow', 'orange', 'space', 'sky']
 SKIN_NOTES = "original solar-eclipse artwork"
 SKIN_CATEGORY = "Sci-Fi"

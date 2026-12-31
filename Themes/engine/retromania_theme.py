@@ -3,7 +3,8 @@
   python -I engine/retromania_theme.py <library folder> <theme id>      e.g.  "D:\\Retro Mania\\Retro Mania Library" tm-aqua
 
 Retro Mania keeps the id of the theme in use in its library database (library.db, table Setting, key "theme.id")
-and reads it when it starts. Its Theme Mania themes are built in, with the ids tm-<slug> (tm-reactor, tm-aqua, ...).
+and reads it when it starts. Its Theme Mania themes have the ids tm-<slug> (tm-reactor, tm-aqua, ...).
+The id "suite" there means that Retro Mania follows the suite theme (engine/catalogue.py sets that one): it is left.
 Prints the id that was set before, so the setup script can note it for undoing.
 """
 import os
@@ -20,9 +21,10 @@ def main(library, theme_id):
     con = sqlite3.connect(db, timeout=15)
     try:
         row = con.execute("SELECT Value FROM Setting WHERE Key = ?", (KEY,)).fetchone()
-        with con:
-            con.execute("INSERT INTO Setting (Key, Value) VALUES (?, ?) ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value",
-                        (KEY, theme_id))
+        if not (row and row[0] == "suite"):
+            with con:
+                con.execute("INSERT INTO Setting (Key, Value) VALUES (?, ?) ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value",
+                            (KEY, theme_id))
     finally:
         con.close()
     print(f"previous={row[0] if row and row[0] else 'neon-arcade'}")

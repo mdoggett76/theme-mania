@@ -8,6 +8,7 @@ NAME = "Reactor"
 AUTHOR = "Mark Doggett"
 WORDMARK = "REACTOR"                                   # Big Box startup video title
 DESCRIPTION = "Dark green-to-red theme matching the Reactor WindowBlinds skin."
+ABOUT = "Green to red on near-black"
 TAGS = ["dark", "green"]
 SKIN_NOTES = "original green/red artwork"              # WindowBlinds "special notes" (after the copyright)
 SKIN_CATEGORY = "Gaming"

@@ -11,6 +11,7 @@ NAME = "Lava"
 AUTHOR = "Mark Doggett"
 WORDMARK = "LAVA"
 DESCRIPTION = "Volcanic theme in molten orange, magma red and basalt black, matching the Lava WindowBlinds skin."
+ABOUT = "Molten orange to magma red on basalt"
 TAGS = ["dark", "red", "orange", "nature"]
 SKIN_NOTES = "original volcanic artwork"
 SKIN_CATEGORY = "Nature"
