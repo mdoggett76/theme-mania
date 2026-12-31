@@ -1,0 +1,41 @@
+/* Theme Mania: readable form fields on web pages.
+
+   Theme Mania's window skin tells Windows that standard text is light and standard backgrounds are dark. Browsers
+   borrow those Windows colours for pages that use the light colour scheme, so a site that sets a white field
+   background and leaves the text colour alone gets light text on white.
+
+   These rules give light-scheme pages the browser's ordinary colours back. background.js adds this file as a USER
+   style sheet, which ranks below everything a site writes itself (including rules kept in cascade layers), so any
+   colour a site sets still wins; :where() is kept as a second safeguard. Pages in the dark colour scheme are left
+   as they are (the second value of each light-dark() is what the browser would have used anyway). */
+
+:where(html) {
+  color: light-dark(#000000, CanvasText);
+  background-color: light-dark(#ffffff, Canvas);
+}
+
+:where(input, textarea, select) {
+  color: light-dark(#000000, FieldText);
+  background-color: light-dark(#ffffff, Field);
+}
+
+:where(button, input[type="button" i], input[type="submit" i], input[type="reset" i]),
+:where(input[type="file" i])::file-selector-button {
+  color: light-dark(#000000, ButtonText);
+  background-color: light-dark(#efefef, ButtonFace);
+}
+
+:where(select:not([multiple], [size])) option,
+:where(optgroup) {
+  color: light-dark(#000000, FieldText);
+  background-color: light-dark(#ffffff, Field);
+}
+
+
+/* disabled controls keep their greyed look (these come last: with no weight, the later rule wins) */
+:where(button, input, select, textarea):where(:disabled) {
+  color: light-dark(#6d6d6d, GrayText);
+}
+:where(input, select, textarea):where(:disabled) {
+  background-color: light-dark(#f4f4f4, Field);
+}

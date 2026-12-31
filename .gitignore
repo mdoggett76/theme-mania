@@ -1,0 +1,43 @@
+# Only source goes to GitHub. Everything a build makes, everything downloaded, and
+# third-party or this-PC material stays on this PC.
+
+# Generated, rebuildable or downloaded
+build/
+backups/
+downloads/
+preview/
+__pycache__/
+*.pyc
+template_backup/
+*.nbd
+
+# The first Reactor theme's generated parts
+/Reactor/artwork/
+/Reactor/backdrop/
+/Reactor/cursors/
+
+# Shared inputs: the skin template (licensed), icons taken from this PC, downloaded
+# installers and large 3D assets are not published. Small source files are.
+/Themes/shared/*
+!/Themes/shared/browser_fields/
+!/Themes/shared/screensaver/
+/Themes/shared/screensaver/*
+!/Themes/shared/screensaver/*.cs
+
+# Large media, wherever it turns up
+*.blend
+*.blend1
+*.glb
+*.mp4
+*.avi
+*.mov
+*.wav
+*.zip
+*.7z
+*.exe
+*.scr
+*.tga
+*.bmp
+*.psd
+*.exr
+*.hdr

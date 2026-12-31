@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Theme Mania field colours",
+  "version": "1.1",
+  "description": "Keeps text you type into web page fields readable while a Theme Mania theme is applied. It only adds default colours, which any colour a site sets itself overrides; it reads nothing from pages.",
+  "permissions": ["scripting", "webNavigation"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" }
+}

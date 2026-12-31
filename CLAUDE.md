@@ -1,0 +1,6 @@
+- Never set a geometry-nodes modifier's object input to an object; use an Object Info node instead.
+- After changing `tools/palette.py`, regenerate with `python -I tools/generate.py`, then `python -I tools/preview.py`.
+- Check the backdrop loop with `python tools/backdrop.py check`, which confirms frame N equals frame 0.
+- Treat `build\<theme>\` as generated; `Build-Theme.ps1` can rebuild it at any time.
+- Leave this PC's app icons out of the installer package. The skin template is packaged (the theme creator builds on it), but never with its Segoe UI font files; built skins leave the fonts out too.
+- Always communicate in clear English
