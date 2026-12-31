@@ -140,7 +140,9 @@ def freeze(ico):
               # the lock screen and screensaver parts (engine\win_install.py)
               "winreg",
               # where the library lives, and Velopack (install, update and uninstall hooks, the update check)
-              "paths", "velopack"]
+              "paths", "velopack",
+              # the theme catalogue for the other Mania programs (engine\catalogue.py)
+              "suite", "contextlib", "importlib.util"]
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--console", "--name", "ThemeMania",
            "--distpath", os.path.join(OUT, "dist"), "--workpath", os.path.join(OUT, "work"), "--specpath", OUT]
     for h in hidden:

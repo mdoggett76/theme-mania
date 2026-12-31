@@ -748,6 +748,8 @@ def main():
         root.deiconify()
     if FROZEN:                                       # a Startup shortcut that points at an earlier program folder
         threading.Thread(target=refresh_startup_shortcut, daemon=True).start()
+    import suite                                     # the other Mania programs read Theme Mania's themes
+    suite.refresh_in_background(LIB, updater.load_release(EXE_DIR)["version"] if FROZEN else None)
     app = App(root)
     if app.features:
         app.features.start(tray_only=in_tray, elevate=in_tray and wants_admin)

@@ -9,6 +9,7 @@ NAME = "Aqua"
 AUTHOR = "Mark Doggett"
 WORDMARK = "AQUA"
 DESCRIPTION = "Deep-sea blue theme matching the Aqua WindowBlinds skin."
+ABOUT = "Turquoise to deep ocean blue"
 TAGS = ["dark", "blue"]
 SKIN_NOTES = "original underwater blue artwork"
 SKIN_CATEGORY = "Nature"

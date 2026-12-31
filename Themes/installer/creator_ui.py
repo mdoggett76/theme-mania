@@ -33,6 +33,7 @@ from tkinter import ttk
 
 from PIL import Image, ImageOps, ImageTk
 
+import suite
 import ui_kit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1451,6 +1452,8 @@ class CreatorWizard(ui_kit.Window):
                 pass
         shutil.rmtree(self.tmp, ignore_errors=True)
         super().close()
+        if self.built:                           # Retro Mania and System Mania can wear the new theme too
+            suite.refresh_in_background(self.maker.LIB)
         if self.built and self.on_built:         # now the main window may repaint itself in the new theme's colours
             self.on_built(self.built_slug)
 
@@ -1562,6 +1565,7 @@ class MainHooks:
             self.maker.delete_theme(t["slug"])
         except (self.maker.ThemeError, OSError) as e:
             self.box.showwarning("Theme Mania", f"{t['name']} could not be deleted completely:\n\n{e}", parent=self.app.root)
+        suite.refresh_in_background(self.maker.LIB)
         self.reload()
 
     def export(self):

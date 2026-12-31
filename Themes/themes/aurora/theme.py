@@ -11,6 +11,7 @@ NAME = "Aurora"
 AUTHOR = "Mark Doggett"
 WORDMARK = "AURORA"
 DESCRIPTION = "Northern-lights theme in glowing aurora green, deep teal and night-sky black, matching the Aurora WindowBlinds skin."
+ABOUT = "Northern-lights green to deep teal"
 TAGS = ["dark", "green", "sky", "nature"]
 SKIN_NOTES = "original northern-lights artwork"
 SKIN_CATEGORY = "Nature"

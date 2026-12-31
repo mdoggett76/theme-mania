@@ -11,6 +11,7 @@ NAME = "Shipwrecked"
 AUTHOR = "Mark Doggett"
 WORDMARK = "SHIPWRECKED"
 DESCRIPTION = "Tropical theme in lagoon turquoise, sand gold and deep-sea navy, matching the Shipwrecked WindowBlinds skin."
+ABOUT = "Lagoon turquoise to sand gold on navy"
 TAGS = ["dark", "yellow", "blue", "nature"]
 SKIN_NOTES = "original desert-island artwork"
 SKIN_CATEGORY = "Nature"

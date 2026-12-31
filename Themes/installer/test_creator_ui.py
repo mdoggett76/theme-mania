@@ -27,6 +27,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                                    # "python -I" leaves the script's folder off the path
+os.environ["MANIA_SHARED"] = os.path.join(tempfile.gettempdir(), "mania-creator-test")      # never the real suite folder
 LIB = os.path.dirname(HERE)
 SHOTS = os.path.join(LIB, "build", "_v2", "creator_ui")
 STILL = os.path.join(LIB, "build", "glacial", "backdrop", "still_0000.png")

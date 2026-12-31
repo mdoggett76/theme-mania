@@ -12,6 +12,7 @@ NAME = "Jurassic"
 AUTHOR = "Mark Doggett"
 WORDMARK = "JURASSIC"
 DESCRIPTION = "Dinosaur theme in light greens with reds and yellows, matching the Jurassic WindowBlinds skin."
+ABOUT = "Fern green to amber on dark olive"
 TAGS = ['dark', 'green', 'red', 'yellow', 'nature']
 SKIN_NOTES = "original prehistoric artwork"
 SKIN_CATEGORY = "Nature"
