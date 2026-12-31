@@ -104,7 +104,7 @@ socket.getaddrinfo = _getaddrinfo
 
 # ---------------------------------------------------------------------- 1. every module, from inside the exe
 section("modules inside the exe")
-APP_MODULES = ["updater", "assets", "theme_maker", "ai_engine", "creator_ui", "ai_settings_ui", "ui_kit", "app_features",
+APP_MODULES = ["updater", "assets", "theme_maker", "ai_engine", "shared_ai", "creator_ui", "ai_settings_ui", "ui_kit", "app_features",
                "app_settings", "autostart", "mock_desktop", "preview_ui", "schedule", "schedule_ui", "result_ui",
                "prompt_ui", "tray", "rgb_gamesense", "rgb_logitech"]
 OTHER = ["numpy", "PIL.Image", "PIL.ImageTk", "PIL.ImageFilter", "PIL.ImageFont", "PIL.ImageDraw", "PIL.ImageChops",

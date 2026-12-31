@@ -29,7 +29,8 @@ USAGE_HINT = ("Counted by Theme Mania: each request, each picture, and the token
 FOOTER = ("Use is billed by the service to your account with it. The key is stored encrypted for your Windows "
           "account. What you type for the AI is sent to the service; nothing else on this PC is.")
 OLLAMA_NOT_RUNNING = ("Ollama isn't running on this PC. Start Ollama, then press Check again. If it isn't "
-                      "installed yet, press Get Ollama… for its download page, install it, and come back here.")
+                      "installed yet, press Get Ollama… for its download page, install it, and come back here. Retro Mania can "
+                      "also install it for all the Mania programs, in its Settings > AI Engine.")
 
 
 def service_title(provider):
@@ -70,7 +71,7 @@ class AiSettingsWindow(ui_kit.Window):
         bar.pack(side="bottom", fill="x", padx=18, pady=(8, 14))
         self.ok_btn = ttk.Button(bar, text="OK", style="Main.TButton", command=self.close, width=10)
         self.ok_btn.pack(side="right")
-        self.label(bar, "Changes are saved when this window closes.", "hint").pack(side="left")
+        self.label(bar, "Saved when this window closes. Retro Mania uses the same engine, models and keys.", "hint").pack(side="left")
         scroll = ui_kit.ScrollFrame(w, c["bg"])
         scroll.pack(fill="both", expand=True, padx=(18, 6), pady=(14, 0))
         body = scroll.body
@@ -345,8 +346,9 @@ class AiSettingsWindow(ui_kit.Window):
             if model in have or model + ":latest" in have:
                 self.say(self.status, f"\u2713 Ollama is running and has {model}.", "ok")
             else:
-                self.say(self.status, f"Ollama is running but doesn't have {model} yet. To download it, type "
-                                      f"\"ollama pull {model}\" in a PowerShell window, then press Check again.", "warn")
+                self.say(self.status, f"Ollama is running but doesn't have {model} yet. To download it, use "
+                                      f"Retro Mania's Settings > AI Engine, or type \"ollama pull {model}\" in a "
+                                      f"PowerShell window if you installed Ollama yourself. Then press Check again.", "warn")
         self._ask("Looking for Ollama on this PC…", work, done)
 
     # -------------------------------------------------- this month's use
