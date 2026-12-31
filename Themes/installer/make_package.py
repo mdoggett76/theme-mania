@@ -123,7 +123,7 @@ def freeze(ico):
     hidden = ["numpy", "PIL.ImageTk", "PIL.ImageFilter", "PIL.ImageFont", "PIL.ImageDraw", "colorsys", "wave", "zipfile",
               "xml.dom.minidom", "argparse", "base64", "updater", "assets", "hashlib", "urllib.request", "ssl", "sqlite3",
               # the theme creator: its core and AI engine, and what engine\motion.py and the build scripts import
-              "theme_maker", "ai_engine", "PIL.ImageChops", "PIL.ImageOps", "concurrent.futures", "runpy", "tempfile",
+              "theme_maker", "ai_engine", "shared_ai", "PIL.ImageChops", "PIL.ImageOps", "concurrent.futures", "runpy", "tempfile",
               # its windows: the wizard, Settings > AI Engine, their shared look, and the Tk dialogs they open
               "creator_ui", "ai_settings_ui", "ui_kit", "tkinter.colorchooser", "tkinter.filedialog",
               "tkinter.messagebox", "webbrowser", "queue", "threading",

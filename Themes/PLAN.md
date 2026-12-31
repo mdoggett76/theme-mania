@@ -426,3 +426,10 @@ doesn't override. Possible later: test with a shield button in a test window, or
 - To run a branch's app beside the installed copy in the notification area: `build\_v2\pr1_test\run_pr_app.py`
   (its own tray window name and settings file). Tk windows only take real mouse clicks.
 
+## Next version: shared AI settings and Ollama
+
+- `installer\shared_ai.py` reads and writes `%LOCALAPPDATA%\Mania\ai.json`: the engine, models, keys and where Ollama
+  is, shared with Retro Mania. The format belongs to mania-common (`docs/suite-contract.md`): change that first.
+- `ai_engine.Settings` brings in what `settings.json` held, once, and goes back to it whenever the shared file can't be
+  used. Counts of use and the app's own values stay in `settings.json`.
+- When nothing answers on this PC and a Mania program has installed Ollama, Theme Mania starts it, and stops it on exit.

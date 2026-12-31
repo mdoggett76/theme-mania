@@ -37,6 +37,8 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from shared_ai import SharedAi, start_ollama
+
 __all__ = [
     "AiError", "SETUP", "BUSY", "THIS_REQUEST",
     "Provider", "PROVIDERS", "IMAGE_MODELS", "CLAUDE_MODELS", "OLLAMA_MODELS",
@@ -205,7 +207,8 @@ _NOT_CHAT = ("embedding", "embed-", "whisper", "tts", "dall-e", "image", "imagen
 # ---------------------------------------------------------------------------
 
 _PREFIX = "dpapi:"
-_ENTROPY = b"ThemeMania secrets v1"
+_ENTROPY = b"ThemeMania secrets v1"          # Theme Mania's own settings file
+_SHARED_ENTROPY = b"Mania secrets v1"         # the file every Mania program reads
 _CRYPTPROTECT_UI_FORBIDDEN = 0x1
 
 
@@ -221,7 +224,7 @@ def _blob(data: bytes) -> tuple[_Blob, ctypes.Array]:
     return _Blob(len(data), ctypes.cast(buffer, ctypes.POINTER(ctypes.c_char))), buffer
 
 
-def _dpapi(data: bytes, encrypt: bool) -> bytes:
+def _dpapi(data: bytes, encrypt: bool, entropy_text: bytes = _ENTROPY) -> bytes:
     """Encrypts or decrypts bytes with DPAPI.  Raises OSError when Windows refuses."""
     crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -232,7 +235,7 @@ def _dpapi(data: bytes, encrypt: bool) -> bytes:
     kernel32.LocalFree.argtypes = [ctypes.c_void_p]
     kernel32.LocalFree.restype = ctypes.c_void_p
     source, _keep1 = _blob(data)
-    entropy, _keep2 = _blob(_ENTROPY)
+    entropy, _keep2 = _blob(entropy_text)
     result = _Blob()
     if not call(ctypes.byref(source), None, ctypes.byref(entropy), None, None,
                 _CRYPTPROTECT_UI_FORBIDDEN, ctypes.byref(result)):
@@ -243,7 +246,7 @@ def _dpapi(data: bytes, encrypt: bool) -> bytes:
         kernel32.LocalFree(ctypes.cast(result.pbData, ctypes.c_void_p))
 
 
-def protect(plain: str | None) -> str | None:
+def protect(plain: str | None, entropy: bytes = _ENTROPY) -> str | None:
     """Encrypts a secret for the current Windows account: "dpapi:" then base64.
 
     The result can only be read back on this PC by this Windows account.
@@ -254,10 +257,10 @@ def protect(plain: str | None) -> str | None:
         return None
     if sys.platform != "win32":
         return plain
-    return _PREFIX + base64.b64encode(_dpapi(plain.encode("utf-8"), True)).decode("ascii")
+    return _PREFIX + base64.b64encode(_dpapi(plain.encode("utf-8"), True, entropy)).decode("ascii")
 
 
-def unprotect(stored: str | None) -> str | None:
+def unprotect(stored: str | None, entropy: bytes = _ENTROPY) -> str | None:
     """Reads a secret back.  None when it cannot be decrypted.
 
     That happens when the settings file was made on another account or PC; the
@@ -268,7 +271,7 @@ def unprotect(stored: str | None) -> str | None:
     if not stored.startswith(_PREFIX) or sys.platform != "win32":
         return stored
     try:
-        return _dpapi(base64.b64decode(stored[len(_PREFIX):], validate=True), False).decode("utf-8")
+        return _dpapi(base64.b64decode(stored[len(_PREFIX):], validate=True), False, entropy).decode("utf-8")
     except (OSError, ValueError):
         return None
 
@@ -317,6 +320,12 @@ class Settings:
     per month.  Another path can be given here, or in the environment variable
     THEME_MANIA_SETTINGS, which the tests use.
 
+    The engine and each service's details are shared with the other Mania
+    programs (shared_ai.py).  What this file held before that is brought in
+    once; from then on it keeps only the counts of use and the rest of the
+    app's values.  While the shared file can't be used, this one is.  With
+    another path there is no sharing, unless a SharedAi is given.
+
     The file looks like this::
 
         {"version": 1,
@@ -331,9 +340,10 @@ class Settings:
     the names above are touched.
     """
 
-    def __init__(self, path: str | os.PathLike | None = None):
+    def __init__(self, path: str | os.PathLike | None = None, shared: SharedAi | None = None):
         if path is None:
             path = os.environ.get(SETTINGS_ENV) or None
+        self.shared = shared or (SharedAi() if path is None else None)
         if path is None:
             local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
             path = Path(local) / "ThemeMania" / "settings.json"
@@ -393,63 +403,117 @@ class Settings:
 
         self._change(change)
 
+    # -- the settings shared with the other Mania programs -------------------
+
+    #: What the shared file calls each value of a service.
+    _SHARED_NAMES = {"key": "key", "model": "model", "address": "address", "image_model": "imageModel"}
+
+    def _suite(self) -> SharedAi | None:
+        """The shared settings, with this file's brought in; None when they can't be used."""
+        shared = self.shared
+        if shared is None or shared.ready:
+            return shared
+        with _settings_lock:
+            data = self._load()
+        engine = data.get("engine")
+        services = {}
+        for service in PROVIDERS:
+            own = self._service(service)
+            values = {name: str(own.get(name) or "").strip() for name in ("model", "address", "image_model")}
+            values["key"] = protect(unprotect(own.get("key")), _SHARED_ENTROPY)
+            services[service] = {self._SHARED_NAMES[name]: value for name, value in values.items()}
+        quality = data.get("image_quality")
+        done = shared.bring_in(engine if engine in PROVIDERS else "", services,
+                               quality.strip() if isinstance(quality, str) else "")
+        return shared if done else None
+
+    def _get(self, service: str, name: str) -> str:
+        shared = self._suite()
+        value = shared.get(service, self._SHARED_NAMES[name]) if shared else self._service(service).get(name)
+        return str(value or "").strip()
+
+    def _put(self, service: str, name: str, value: str | None) -> None:
+        _provider(service)
+        shared = self._suite()
+        if not (shared and shared.set(service, self._SHARED_NAMES[name], value)):
+            self._set(service, name, value)
+
     # -- the chosen engine -------------------------------------------------
 
     @property
     def engine(self) -> str:
         """The id of the chosen engine; Ollama until the user chooses."""
-        with _settings_lock:
-            chosen = self._load().get("engine")
+        shared = self._suite()
+        if shared:
+            chosen = shared.engine
+        else:
+            with _settings_lock:
+                chosen = self._load().get("engine")
         return chosen if chosen in PROVIDERS else DEFAULT_ENGINE
 
     @engine.setter
     def engine(self, service: str) -> None:
         _provider(service)
-        self._change(lambda data: data.__setitem__("engine", service))
+        shared = self._suite()
+        if not (shared and shared.set_engine(service)):
+            self._change(lambda data: data.__setitem__("engine", service))
 
     # -- each service's details --------------------------------------------
 
     def get_key(self, service: str) -> str | None:
         """The service's API key, decrypted.  None when there is none, or it can't be read."""
+        shared = self._suite()
+        if shared:
+            return unprotect(shared.get(service, "key"), _SHARED_ENTROPY)
         return unprotect(self._service(service).get("key"))
 
     def set_key(self, service: str, key: str | None) -> None:
         """Stores the key encrypted for this Windows account.  None or "" forgets it."""
         key = (key or "").strip()
-        self._set(service, "key", protect(key) if key else None)
+        _provider(service)
+        shared = self._suite()
+        if shared and shared.set(service, "key", protect(key, _SHARED_ENTROPY)):
+            if self._service(service).get("key"):
+                self._set(service, "key", None)      # this file's older copy: a key taken out is gone
+        else:
+            self._set(service, "key", protect(key))
 
     def get_model(self, service: str) -> str:
         """The model chosen for the service, or its usual one (empty where there is none)."""
-        saved = str(self._service(service).get("model") or "").strip()
+        saved = self._get(service, "model")
         if saved:
             return saved
         return {"ollama": DEFAULT_OLLAMA_MODEL, "claude": DEFAULT_CLAUDE_MODEL}.get(service, "")
 
     def set_model(self, service: str, model: str | None) -> None:
-        self._set(service, "model", (model or "").strip())
+        self._put(service, "model", (model or "").strip())
 
     def get_address(self, service: str) -> str:
         """The address typed for `custom`, or another address for Ollama (empty: this PC)."""
-        return str(self._service(service).get("address") or "").strip()
+        return self._get(service, "address")
 
     def set_address(self, service: str, address: str | None) -> None:
-        self._set(service, "address", (address or "").strip())
+        self._put(service, "address", (address or "").strip())
 
     def get_image_model(self, service: str) -> str:
         """The picture model for OpenAI or Gemini: the user's, or the usual one."""
-        saved = str(self._service(service).get("image_model") or "").strip()
+        saved = self._get(service, "image_model")
         return saved or IMAGE_MODELS.get(service, "")
 
     def set_image_model(self, service: str, model: str | None) -> None:
         """Stores the picture model only when it differs from the usual one."""
         model = (model or "").strip()
-        self._set(service, "image_model", None if model == IMAGE_MODELS.get(service, "") else model)
+        self._put(service, "image_model", None if model == IMAGE_MODELS.get(service, "") else model)
 
     @property
     def image_quality(self) -> str:
         """OpenAI's picture quality: low, medium, high, xhigh, max or auto."""
-        with _settings_lock:
-            saved = self._load().get("image_quality")
+        shared = self._suite()
+        if shared:
+            saved = shared.image_quality
+        else:
+            with _settings_lock:
+                saved = self._load().get("image_quality")
         return saved.strip() if isinstance(saved, str) and saved.strip() else DEFAULT_IMAGE_QUALITY
 
     @image_quality.setter
@@ -462,7 +526,9 @@ class Settings:
             else:
                 data.pop("image_quality", None)
 
-        self._change(change)
+        shared = self._suite()
+        if not (shared and shared.set_image_quality("" if quality == DEFAULT_IMAGE_QUALITY else quality)):
+            self._change(change)
 
     def config(self, service: str | None = None) -> EngineConfig:
         """The saved details of a service; of the chosen engine when none is named."""
@@ -1030,11 +1096,23 @@ _OLLAMA_TOO_SLOW = ("Ollama took too long to answer. Another program may be usin
 _OLLAMA_NOT_RUNNING = f"Ollama isn't running. Start Ollama, or set it up in {_SETTINGS_PLACE}."
 
 
+def _http_ollama(config: EngineConfig, settings: Settings, method: str, path: str, body: dict | None = None,
+                 timeout: float | None = None) -> tuple[int, bytes]:
+    """Asks Ollama; when nothing answers on this PC, starts the one the Mania programs share and asks again."""
+    url = _url(config, path)
+    try:
+        return _http(method, url, None, body, timeout)
+    except _Unreachable:
+        exe = settings.shared.ollama if settings.shared and not config.address.strip() else None
+        if exe is None or not start_ollama(exe, ollama_running):
+            raise
+    return _http(method, url, None, body, timeout)
+
+
 def _ask_ollama(config: EngineConfig, settings: Settings, system: str, user: str, schema: dict,
                 temperature: float, png: bytes | None) -> dict:
     """A model on this PC in Ollama: POST /api/chat with the schema as "format"."""
     model = config.model.strip() or DEFAULT_OLLAMA_MODEL
-    url = _url(config, "/api/chat")
     message: dict = {"role": "user", "content": user}
     if png is not None:
         message["images"] = [base64.b64encode(png).decode("ascii")]
@@ -1048,7 +1126,7 @@ def _ask_ollama(config: EngineConfig, settings: Settings, system: str, user: str
         "messages": [{"role": "system", "content": system}, message],
     }
     try:
-        status, reply = _http("POST", url, None, body)
+        status, reply = _http_ollama(config, settings, "POST", "/api/chat", body)
     except _Unreachable:
         raise AiError(_OLLAMA_NOT_RUNNING) from None
     except _TooSlow:
@@ -1112,7 +1190,7 @@ def list_models(*, config: EngineConfig | None = None, settings: Settings | None
         return models + ([chosen] if chosen and chosen not in models else [])
     if config.service == "ollama":
         try:
-            status, reply = _http("GET", _url(config, "/api/tags"), timeout=OLLAMA_TIMEOUT)
+            status, reply = _http_ollama(config, settings, "GET", "/api/tags", timeout=OLLAMA_TIMEOUT)
         except (_Unreachable, _TooSlow):
             raise AiError(_OLLAMA_NOT_RUNNING) from None
         root = _json(reply) if 200 <= status < 300 else None
