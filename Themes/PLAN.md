@@ -414,3 +414,15 @@ doesn't override. Possible later: test with a shield button in a test window, or
 - Sizes: Setup 179 MB (Velopack compresses less than Inno's lzma2/ultra64 did: 139 MB), full package 172 MB, a
   delta for a small change under 1 MB.
 
+## 31 Dec 2026: version 2.2.0, the theme catalogue for the Mania suite (PR 1)
+
+- `engine\catalogue.py` writes every theme's name and colours to `%LOCALAPPDATA%\Mania\themes.json`, and
+  `suite.json` beside it holds the suite's theme and a register of the installed Mania programs. The format belongs
+  to mania-common (`docs/suite-contract.md`): change that first, never from here.
+- The app writes the catalogue when it starts and when a user theme is made or deleted (`installer\suite.py`);
+  `Setup-Theme.ps1` writes it and sets the suite theme before the Retro Mania and System Mania parts.
+- Tested on this PC before the merge: the app run from the branch wrote themes.json (15 themes) at start, and
+  applying Mountains to Retro Mania and System Mania wrote suite.json with `"theme": "mountains"`.
+- To run a branch's app beside the installed copy in the notification area: `build\_v2\pr1_test\run_pr_app.py`
+  (its own tray window name and settings file). Tk windows only take real mouse clicks.
+
