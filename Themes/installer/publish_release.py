@@ -120,7 +120,7 @@ def main():
                      body="Backdrop videos and sounds for each theme, in parts. Theme Mania "
                           "downloads what a theme needs when you apply it; you don't need to download these yourself.")
         have = uploaded(tf)
-        files = json.load(open(os.path.join(STAGED, "theme_files.json"), encoding="utf-8"))
+        files = json.load(open(os.path.join(STAGED, "library", "theme_files.json"), encoding="utf-8"))
         parts = {p["name"]: p for t in files.values() for items in t.values() for d in items for p in d["parts"]}
         todo = [p for n, p in parts.items() if n not in have]
         print(f"theme files: {len(parts)} parts, {len(todo)} to upload ({sum(p['size'] for p in todo) / 1e6:.0f} MB)")

@@ -37,7 +37,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from shared_ai import SharedAi, start_ollama
+from shared_ai import SharedAi, _locked, _patiently, start_ollama
 
 __all__ = [
     "AiError", "SETUP", "BUSY", "THIS_REQUEST",
@@ -351,13 +351,17 @@ class Settings:
 
     # -- reading and writing the file -------------------------------------
 
-    def _load(self) -> dict:
+    def _load(self, changing: bool = False) -> dict:
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data = json.loads(_patiently(lambda: self.path.read_text(encoding="utf-8-sig")))
             return data if isinstance(data, dict) else {}
         except FileNotFoundError:
             return {}
-        except (OSError, ValueError):
+        except OSError:
+            if changing:                 # it is there but cannot be read now: never write over it
+                raise
+            return {}
+        except ValueError:
             # A damaged file is set aside, not lost, and the app starts afresh.
             try:
                 os.replace(self.path, self.path.with_suffix(".damaged.json"))
@@ -371,11 +375,13 @@ class Settings:
         # Written beside the file and swapped in, so a crash never leaves half a file.
         temp = self.path.with_name(f"{self.path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
         temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        os.replace(temp, self.path)
+        _patiently(lambda: os.replace(temp, self.path))
 
     def _change(self, change) -> None:
-        with _settings_lock:
-            data = self._load()
+        # The app itself keeps its own settings in this file, from another process: hence the file lock as well.
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with _settings_lock, _locked(str(self.path)):
+            data = self._load(changing=True)
             change(data)
             self._save(data)
 

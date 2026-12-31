@@ -1,0 +1,10 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ThemeMania.App"
+             Name="Theme Mania">
+    <!-- Every colour is a resource supplied by Look.cs, over the Fluent 2 controls the other Mania programs also use. -->
+    <Application.Styles>
+        <Fluent2Theme/>
+        <StyleInclude Source="avares://ThemeMania/Controls.axaml"/>
+    </Application.Styles>
+</Application>

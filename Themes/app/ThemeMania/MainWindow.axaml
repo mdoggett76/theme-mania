@@ -1,0 +1,87 @@
+<local:ManiaWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:ThemeMania"
+        x:Class="ThemeMania.MainWindow" Title="Theme Mania" Width="1000" Height="900" MinWidth="900" MinHeight="640" WindowStartupLocation="CenterScreen">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="18,16,18,10">
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                <Button x:Name="ScheduleButton" Content="Schedule…" Click="Schedule_Click" ToolTip.Tip="Change the theme by itself: at set times, with the sun, or a different one each day"/>
+                <Button x:Name="SettingsButton" Content="Settings…" Click="Settings_Click" ToolTip.Tip="Choose the AI the theme creator uses"/>
+            </StackPanel>
+            <StackPanel>
+                <Image Source="/Assets/logo.png" Height="40" HorizontalAlignment="Left" RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="Theme Mania"/>
+                <TextBlock Classes="dim" Margin="0,8,0,0" Text="Choose a theme, tick the apps to theme, then Apply."/>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- The list has the room the log can spare: it scrolls when the window is too short for every part. -->
+        <Grid Grid.Row="1" ColumnDefinitions="320,18,*" x:Name="Middle">
+            <DockPanel Grid.Column="0">
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Classes="head" Text="Theme"/>
+                    <ComboBox x:Name="ThemeBox" HorizontalAlignment="Stretch" Margin="0,4,0,10" SelectionChanged="ThemeBox_SelectionChanged" AutomationProperties.Name="Theme"/>
+                    <Border Height="180" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource Surface}">
+                        <Panel>
+                            <TextBlock x:Name="NoStill" Classes="dim" Text="(backdrop preview not built yet)" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Image x:Name="Still" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        </Panel>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
+                        <Button x:Name="PreviewButton" Classes="small" Content="Preview…" Click="Preview_Click"/>
+                        <Button x:Name="CreateButton" Classes="small" Content="Create a theme…" Click="Create_Click"/>
+                        <Button x:Name="ImportButton" Classes="small" Content="Import…" Click="Import_Click"/>
+                    </StackPanel>
+                    <StackPanel x:Name="MineBox" IsVisible="False">
+                        <TextBlock Classes="hint" Margin="0,8,0,4" Text="This is one of your own themes:"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="EditButton" Classes="small" Content="Edit…" Click="Edit_Click"/>
+                            <Button x:Name="ExportButton" Classes="small" Content="Export…" Click="Export_Click"/>
+                            <Button x:Name="DeleteButton" Classes="small" Content="Delete" Click="Delete_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+                <!-- CC BY asks for the creators to be credited where the theme is offered. -->
+                <ScrollViewer x:Name="CreditsScroll" Margin="0,10,0,0" VerticalAlignment="Top">
+                    <StackPanel x:Name="Credits" Margin="0,0,14,0"/>
+                </ScrollViewer>
+            </DockPanel>
+            <DockPanel Grid.Column="2">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <Button x:Name="RefreshButton" DockPanel.Dock="Right" Classes="small" Content="Refresh" Click="Refresh_Click"/>
+                    <StackPanel x:Name="MonitorsBox" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="0,0,14,0">
+                        <TextBlock VerticalAlignment="Center" Text="Backdrop on:"/>
+                        <ComboBox x:Name="MonitorsChoice" Width="160" SelectionChanged="Monitors_SelectionChanged" AutomationProperties.Name="Backdrop on">
+                            <ComboBoxItem Content="all screens"/>
+                            <ComboBoxItem Content="main screen only"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <TextBlock Classes="head" VerticalAlignment="Center" Text="Apps on this PC"/>
+                </DockPanel>
+                <ScrollViewer x:Name="RowsScroll" VerticalAlignment="Top">
+                    <StackPanel x:Name="Rows" Margin="0,0,14,0"/>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+
+        <DockPanel Grid.Row="2" Margin="0,12,0,0">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Button x:Name="ApplyButton" DockPanel.Dock="Right" Classes="primary" Content="Apply" MinWidth="110" Click="Apply_Click"/>
+                <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,14,0"/>
+            </DockPanel>
+            <TextBox x:Name="LogBox" Classes="mono" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" VerticalContentAlignment="Top" AutomationProperties.Name="Log"/>
+        </DockPanel>
+
+        <StackPanel Grid.Row="3" Margin="0,8,0,0">
+            <DockPanel x:Name="LightsBox" IsVisible="False" Margin="0,0,0,4">
+                <CheckBox x:Name="LightsCheck" DockPanel.Dock="Left" VerticalAlignment="Top" Content="Match device lighting to the theme" Click="Lights_Click"/>
+                <TextBlock x:Name="LightsStatus" Classes="hint" Margin="14,1,0,0"/>
+            </DockPanel>
+            <DockPanel>
+                <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Classes="hint" VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" Spacing="24">
+                    <CheckBox x:Name="KeepCheck" Content="Keep Theme Mania in the notification area when closed" Click="Keep_Click"/>
+                    <CheckBox x:Name="AutostartCheck" Content="Start with Windows (in the notification area)" Click="Autostart_Click"/>
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+    </Grid>
+</local:ManiaWindow>

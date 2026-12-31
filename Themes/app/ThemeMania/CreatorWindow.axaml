@@ -1,0 +1,156 @@
+<local:ManiaWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:ThemeMania"
+        x:Class="ThemeMania.CreatorWindow" Title="Create a theme" Width="1060" Height="820" MinWidth="940" MinHeight="600"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="20,16">
+        <StackPanel Margin="0,0,0,10">
+            <TextBlock x:Name="StepTitle" Classes="title"/>
+            <TextBlock x:Name="StepHint" Classes="dim"/>
+        </StackPanel>
+
+        <!-- ==================== 1: name -->
+        <StackPanel x:Name="NamePage" Grid.Row="1">
+            <TextBlock Classes="dim" Margin="0,4,0,18" Text="A theme is made from five colours and a backdrop. Theme Mania works out everything else from them: the window frames, taskbar, Start menu, cursor, icons and the colours of your apps. Nothing on this PC changes until you choose Apply in the main window."/>
+            <TextBlock Classes="head" Text="Name"/>
+            <TextBox x:Name="NameBox" Width="420" HorizontalAlignment="Left" Margin="0,4,0,4" MaxLength="60" AutomationProperties.Name="Name"/>
+            <TextBlock x:Name="NameHint" Classes="hint" Text="2 to 40 characters: letters, digits, spaces, hyphens and underscores."/>
+            <TextBlock Classes="head" Margin="0,18,0,0" Text="Description (optional)"/>
+            <TextBox x:Name="DescriptionBox" Height="76" Margin="0,4" TextWrapping="Wrap" VerticalContentAlignment="Top" AutomationProperties.Name="Description"/>
+            <TextBlock Classes="hint" Text="One sentence for the theme list, such as “Thunderstorm theme in dark blues with lightning-yellow highlights”. It is also where the AI starts when it paints a wallpaper. Leave it empty and the AI's own description is used if you ask it for colours."/>
+        </StackPanel>
+
+        <!-- ==================== 2: colours -->
+        <Grid x:Name="ColoursPage" Grid.Row="1" ColumnDefinitions="*,Auto">
+            <ScrollViewer Margin="0,0,14,0">
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="head" Text="Describe it to the AI"/>
+                    <TextBlock x:Name="AiHint" Classes="hint" Margin="0,0,0,4"/>
+                    <TextBox x:Name="AiBox" Height="76" TextWrapping="Wrap" VerticalContentAlignment="Top" AutomationProperties.Name="What the theme should look like"/>
+                    <DockPanel Margin="0,6,0,0" LastChildFill="False" HorizontalSpacing="10">
+                        <Button x:Name="AskButton" Content="Ask" MinWidth="72" Click="Ask_Click"/>
+                        <Button x:Name="AfreshButton" Content="Start again" IsVisible="False" Click="Afresh_Click"/>
+                        <Button x:Name="AiEngineButton" DockPanel.Dock="Right" Content="AI Engine…" Click="AiEngine_Click"/>
+                    </DockPanel>
+                    <TextBlock x:Name="AiWho" Classes="hint" Margin="0,5,0,0"/>
+                    <TextBlock x:Name="AiStatus" TextWrapping="Wrap" Margin="0,3,0,0" IsVisible="False"/>
+
+                    <TextBlock Classes="head" Margin="0,14,0,4" Text="Take them from a picture"/>
+                    <DockPanel HorizontalSpacing="12">
+                        <Button x:Name="FromPictureButton" Content="Choose a picture…" Click="FromPicture_Click"/>
+                        <TextBlock x:Name="FromPictureNote" TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="False"/>
+                    </DockPanel>
+
+                    <TextBlock Classes="head" Margin="0,14,0,4" Text="Or choose them by hand"/>
+                    <StackPanel x:Name="Swatches" Spacing="6"/>
+                </StackPanel>
+            </ScrollViewer>
+            <StackPanel Grid.Column="1" Width="472">
+                <TextBlock Classes="head" Text="Preview"/>
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" Margin="0,4,0,8"><local:MockDesktop x:Name="Mock" Width="470" Height="304"/></Border>
+                <TextBlock x:Name="NotesHead" Classes="head"/>
+                <TextBlock x:Name="Notes" Classes="dim"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ==================== 3: backdrop -->
+        <Grid x:Name="BackdropPage" Grid.Row="1" ColumnDefinitions="*,Auto">
+            <ScrollViewer Margin="0,0,14,0">
+                <StackPanel Margin="0,0,16,0">
+                    <RadioButton x:Name="VideoKind" GroupName="kind" Content="My own video" IsCheckedChanged="Kind_Changed"/>
+                    <RadioButton x:Name="PictureKind" GroupName="kind" Content="My own picture" IsChecked="True" IsCheckedChanged="Kind_Changed"/>
+                    <RadioButton x:Name="MotionKind" GroupName="kind" Content="My own picture with gentle motion" IsCheckedChanged="Kind_Changed"/>
+                    <RadioButton x:Name="AiKind" GroupName="kind" Content="A picture painted by AI" IsCheckedChanged="Kind_Changed"/>
+                    <TextBlock x:Name="PainterNote" Classes="hint" Margin="26,0,0,0" Text="A picture painted by AI needs OpenAI or Google Gemini as the AI engine (Settings > AI Engine)."/>
+
+                    <StackPanel x:Name="VideoPart" Margin="0,12,0,0" Spacing="6">
+                        <DockPanel HorizontalSpacing="12">
+                            <Button x:Name="VideoButton" Content="Choose a video…" Click="Video_Click"/>
+                            <TextBlock x:Name="VideoNote" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Text="No video chosen yet."/>
+                        </DockPanel>
+                        <TextBlock Classes="hint" Text="It is fitted to 2560 × 1440 and plays round and round, without sound. A short clip whose end matches its start loops best."/>
+                    </StackPanel>
+                    <StackPanel x:Name="PicturePart" Margin="0,12,0,0" Spacing="6">
+                        <DockPanel HorizontalSpacing="12">
+                            <Button x:Name="PictureButton" Content="Choose a picture…" Click="Picture_Click"/>
+                            <TextBlock x:Name="PictureNote" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Text="No picture chosen yet."/>
+                        </DockPanel>
+                        <TextBlock Classes="hint" Text="It is fitted to 2560 × 1440, trimming the edges if its shape is different."/>
+                    </StackPanel>
+                    <StackPanel x:Name="AiPart" Margin="0,12,0,0" Spacing="6">
+                        <TextBlock Classes="head" Text="What should the AI paint?"/>
+                        <TextBox x:Name="PromptBox" Height="140" TextWrapping="Wrap" VerticalContentAlignment="Top" AutomationProperties.Name="What the AI should paint"/>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button x:Name="PaintButton" Content="Paint it" Click="Paint_Click"/>
+                            <Button Content="Write it again from the description" Click="Reprompt_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="CostNote" Classes="hint"/>
+                        <ProgressBar x:Name="PaintBar" Height="6" IsIndeterminate="True" IsVisible="False"/>
+                        <TextBlock x:Name="PaintStatus" TextWrapping="Wrap" IsVisible="False"/>
+                        <CheckBox x:Name="AiMotionCheck" Content="Add gentle motion to the painted picture" Click="AiMotion_Click"/>
+                    </StackPanel>
+                    <StackPanel x:Name="MotionPart" Margin="0,14,0,0">
+                        <TextBlock Classes="head" Text="Gentle motion"/>
+                        <TextBlock Classes="hint" Text="Tick one or more. The movement loops without a visible join."/>
+                        <UniformGrid x:Name="Effects" Columns="2" Margin="0,4,0,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Strength" VerticalAlignment="Center"/>
+                            <TextBlock Classes="hint" Text="subtle" VerticalAlignment="Center" Margin="12,0,8,0"/>
+                            <Slider x:Name="StrengthSlider" Width="170" Minimum="0.1" Maximum="1" Value="0.5" SmallChange="0.05" LargeChange="0.1" ValueChanged="Strength_ValueChanged" AutomationProperties.Name="Strength"/>
+                            <TextBlock Classes="hint" Text="strong" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Spacing="8">
+                            <TextBlock Text="The loop lasts" VerticalAlignment="Center"/>
+                            <NumericUpDown x:Name="SecondsBox" Width="110" Minimum="4" Maximum="60" Increment="2" Value="20" FormatString="0" ValueChanged="Seconds_ValueChanged" AutomationProperties.Name="Seconds the loop lasts"/>
+                            <TextBlock Text="seconds (longer takes longer to build)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="FfmpegPart" Margin="0,14,0,0" Spacing="6" IsVisible="False">
+                        <TextBlock x:Name="FfmpegNote" TextWrapping="Wrap" Foreground="{DynamicResource Warn}"/>
+                        <Button x:Name="FfmpegButton" HorizontalAlignment="Left" Click="Ffmpeg_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+            <StackPanel Grid.Column="1" Width="482">
+                <TextBlock Classes="head" Text="Preview"/>
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" Margin="0,4,0,6" Background="{DynamicResource Surface}">
+                    <Panel Width="480" Height="270">
+                        <TextBlock x:Name="ShotWords" Classes="dim" TextAlignment="Center" Margin="30" VerticalAlignment="Center"/>
+                        <Image x:Name="Shot"/>
+                    </Panel>
+                </Border>
+                <TextBlock x:Name="ShotNote" Classes="hint"/>
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,8,0,0">
+                    <Button x:Name="PlayButton" Content="Play preview" Click="Play_Click"/>
+                    <Button x:Name="UseColoursButton" Click="UseColours_Click"/>
+                </StackPanel>
+                <TextBlock x:Name="UseColoursNote" TextWrapping="Wrap" Margin="0,6,0,0" IsVisible="False"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ==================== 4: build -->
+        <Grid x:Name="BuildPage" Grid.Row="1" RowDefinitions="Auto,Auto,Auto,Auto,*">
+            <Border Classes="card" Margin="0,4,0,0">
+                <Grid ColumnDefinitions="90,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock Classes="dim" Text="Name"/>
+                    <TextBlock x:Name="SumName" Grid.Column="1" TextWrapping="Wrap"/>
+                    <TextBlock Classes="dim" Grid.Row="1" Text="Colours" VerticalAlignment="Center"/>
+                    <StackPanel x:Name="SumColours" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6"/>
+                    <TextBlock Classes="dim" Grid.Row="2" Text="Backdrop"/>
+                    <TextBlock x:Name="SumBackdrop" Grid.Row="2" Grid.Column="1" TextWrapping="Wrap"/>
+                </Grid>
+            </Border>
+            <TextBlock x:Name="BuildHint" Grid.Row="1" Classes="dim" Margin="0,10,0,8"/>
+            <ProgressBar x:Name="BuildBar" Grid.Row="2" Height="8" Maximum="100"/>
+            <TextBlock x:Name="BuildStep" Grid.Row="3" TextWrapping="Wrap" Margin="0,8,0,6"/>
+            <TextBox x:Name="BuildLog" Grid.Row="4" Classes="mono" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" AutomationProperties.Name="Build log"/>
+        </Grid>
+
+        <DockPanel Grid.Row="2" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+                <Button x:Name="CancelButton" Content="Cancel" MinWidth="84" Click="Cancel_Click"/>
+                <Button x:Name="BackButton" Content="Back" MinWidth="84" Click="Back_Click"/>
+                <Button x:Name="NextButton" Classes="primary" Content="Next" MinWidth="120" IsDefault="True" Click="Next_Click"/>
+            </StackPanel>
+            <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,14,0" IsVisible="False"/>
+        </DockPanel>
+    </Grid>
+</local:ManiaWindow>
