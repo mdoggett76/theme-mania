@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ThemeMania.SplashWindow" Title="Theme Mania" Width="640" Height="360" WindowDecorations="None" CanResize="False"
+        Background="#0F1C26" WindowStartupLocation="CenterScreen" Topmost="True">
+    <Border BorderBrush="#29424F" BorderThickness="1" ClipToBounds="True">
+        <Panel>
+            <!-- Three rows of small pictures of the themes' backdrops: rows 1 and 3 drift left, row 2 drifts right. -->
+            <Canvas x:Name="Rows" ClipToBounds="True"/>
+            <!-- A dark see-through panel, so that the words stay readable over the pictures. -->
+            <Border Width="330" Margin="0,20" HorizontalAlignment="Center" CornerRadius="18" Background="#D70A121A" BorderBrush="#3C5A6C" BorderThickness="1">
+                <DockPanel Margin="24,18,24,16" LastChildFill="False">
+                    <Image DockPanel.Dock="Top" Source="/Assets/icon_256.png" Width="96" Height="96" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                    <Image DockPanel.Dock="Top" Source="/Assets/logo.png" Width="250" Margin="0,16,0,0" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                    <TextBlock x:Name="VersionText" DockPanel.Dock="Top" Foreground="#8FA9BA" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                    <Button x:Name="SkipButton" DockPanel.Dock="Bottom" Classes="link" HorizontalAlignment="Center" Margin="0,10,0,0" Opacity="0" IsEnabled="False">
+                        <TextBlock Text="Skip this update" FontSize="12" Foreground="#8FA9BA" TextDecorations="Underline"/>
+                    </Button>
+                    <ProgressBar x:Name="Bar" DockPanel.Dock="Bottom" Height="8" Maximum="100" IsIndeterminate="True" Foreground="#3FB6E0" Background="#1D3341" CornerRadius="4"/>
+                    <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Foreground="#EEF6FB" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                </DockPanel>
+            </Border>
+        </Panel>
+    </Border>
+</Window>

@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <AssemblyName>ThemeMania</AssemblyName>
+    <RootNamespace>ThemeMania</RootNamespace>
+    <Product>Theme Mania</Product>
+    <AssemblyTitle>Theme Mania</AssemblyTitle>
+    <!-- The version is the one in installer\release.json: make_package.py passes it in. -->
+    <Version>0.0.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- The windows are only ever opened from code, so they need no constructor without parameters. -->
+    <NoWarn>$(NoWarn);AVLN3001</NoWarn>
+    <StartupObject>ThemeMania.Program</StartupObject>
+  </PropertyGroup>
+
+  <!-- The code shared by the Mania programs is a git submodule in the repository's common folder. -->
+  <PropertyGroup>
+    <ManiaCommon>$(MSBuildThisFileDirectory)..\..\..\common\src\Mania.Common\Mania.Common.csproj</ManiaCommon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(ManiaCommon)" />
+  </ItemGroup>
+  <Target Name="CheckCommon" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="!Exists('$(ManiaCommon)')">
+    <Error Text="The common folder is empty. Run: git submodule update --init" />
+  </Target>
+
+  <!-- The drawing library brings 100 MB of its own debugging symbols, which no one needs installed. -->
+  <Target Name="LeaveOutNativeSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb' and $([System.String]::new('%(Filename)').StartsWith('lib'))" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.2" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
+</Project>

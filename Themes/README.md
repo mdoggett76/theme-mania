@@ -10,6 +10,8 @@ the rest. Reactor was the first theme. Aqua is next.
 | `engine\` | The shared tools: skin artwork and skin, cursor, icons, Edge, Chrome, Firefox, VS Code, Notepad++, Directory Opus, Terminal, Steam, Retro Mania, plus the install scripts (`apply_icons.ps1`, `install_sounds.ps1`, `set_accent.ps1` ...) |
 | `themes\<theme>\theme.py` | Everything theme-specific: name, palette, accent shades, app colours, startup-screen colours, Fences notes |
 | `themes\<theme>\*.py` | The theme's own designed parts. Reactor has `backdrop.py` (animated backdrop) and `sounds.py` (sound scheme). A `rules.py` can replace the default Steam colour mapping (`steam_remap`, `launchbox_remap`) |
+| `app\` | The Theme Mania program (C#, Avalonia): `ThemeMania\`, and its tests in `ThemeMania.Tests\` |
+| `installer\` | The program's Python side (`engine_host.py` and the modules it uses), and the scripts that package and publish a release |
 | `shared\` | Inputs for all themes: the SkinStudio template, the extracted app icons with `shortcuts.json`, and the Millennium installer |
 | `build\<theme>\` | Everything `Build-Theme.ps1` makes. Rebuildable at any time |
 | `backups\` | Copies made by `Setup-Theme.ps1` before it changes anything |
@@ -65,6 +67,23 @@ greys become the theme's surfaces and text, the blue accent family becomes `GREE
 (errors, compressed, encrypted, search) are kept. Setup's `Opus` part copies the file into Opus's Themes folder and
 runs `dopusrt /cmd Prefs THEMENAME=<Name> THEMELOAD`, after backing up `prefs.oxc`. Opus has to be started from a
 normal (non-Claude-app) shell for that command to reach it.
+
+## The program
+
+The window, tray icon, schedule, theme creator, previews and updates are C# (`app\ThemeMania`). It starts the Python
+side, `installer\engine_host.py`, as a helper, and the two exchange one line of JSON per message over the helper's
+standard input and output. In a release the helper is `python\ThemeManiaEngine.exe`, so a PC needs neither Python nor .NET.
+
+The code shared with the other Mania programs is the submodule `common`: run `git submodule update --init` after cloning.
+Building needs the .NET 10 SDK; running from the repository also needs Python with Pillow and numpy.
+
+```powershell
+dotnet run --project app\ThemeMania               # the program, on this library
+dotnet test app\ThemeMania.Tests                  # its tests: every window, with a stand-in PC and engine
+python -I installer\test_engine_host.py           # the helper's tests (also test_creator.py, test_previews.py and the others)
+python installer\make_package.py                  # a release: see the notes at the top of that file
+python installer\frozen_selftest.py build\installer --no-build    # tests the packaged helper
+```
 
 ## Checked
 

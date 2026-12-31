@@ -167,7 +167,10 @@ def _mix(a, b, t):
 
 
 def find_library():
-    """The folder holding themes\\: beside the packaged app, or this repository (as theme_maker._find_library)."""
+    """The folder holding themes\\: the one the app names, beside the packaged engine, or this repository (as theme_maker._find_library)."""
+    named = os.environ.get("THEME_MANIA_LIBRARY")
+    if named and os.path.exists(os.path.join(named, "Setup-Theme.ps1")):
+        return named
     if getattr(sys, "frozen", False):
         exe = os.path.dirname(sys.executable)
         for base in (exe, os.path.dirname(exe), os.path.join(exe, "library")):

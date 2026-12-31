@@ -48,7 +48,11 @@ FROZEN = getattr(sys, "frozen", False)
 
 
 def _find_library():
-    """The folder holding Setup-Theme.ps1, themes\\ and build\\: beside the packaged app, or this repository."""
+    """The folder holding Setup-Theme.ps1, themes\\ and build\\: the one the app names (THEME_MANIA_LIBRARY; the
+    installed app's library is not beside the program), beside the packaged engine, or this repository."""
+    named = os.environ.get("THEME_MANIA_LIBRARY")
+    if named and os.path.exists(os.path.join(named, "Setup-Theme.ps1")):
+        return named
     if FROZEN:
         exe = os.path.dirname(sys.executable)
         for base in (exe, os.path.dirname(exe), os.path.join(exe, "library")):

@@ -1,8 +1,9 @@
 """Build Setup.exe for Theme Mania.
 
-    python installer/make_package.py            freeze the app (PyInstaller), stage the library, pack with Velopack
+    python installer/make_package.py            build the app (dotnet) and its engine (PyInstaller), stage the library,
+                                                pack with Velopack
     python installer/make_package.py --check    only check what is staged now against the packaging rules (check_stage)
-    options:  --no-freeze     keep the frozen app from the last run
+    options:  --no-freeze     keep the engine frozen by the last run (the app itself is always built)
               --out <folder>  build into another folder instead of build/installer (publish_release.py only ever
                               reads build/installer, so nothing built elsewhere can be published)
               --rehearsal     a trial run: needs --out; a theme whose backdrop video is not rendered yet is staged
@@ -18,10 +19,11 @@ build before the Setup is made.
 
 ffmpeg (for the theme creator) is not in the package either. When shared/tools/ffmpeg/ffmpeg.zip is there (ffmpeg.exe
 and its licence text at the top level of the zip), it is cut into parts like a theme file and listed in
-theme_files.json as "tools": {"ffmpeg": [item]}, which creator_ui.ensure_ffmpeg downloads into <library>/ffmpeg/.
+theme_files.json as "tools": {"ffmpeg": [item]}, which creator.ensure_ffmpeg downloads into <library>/ffmpeg/.
 LICENCES.txt (written here from each theme's credits) goes into the package.
 
-Staged: the app, Setup-Theme.ps1, engine/, themes/ (definitions), and per built theme only what installing needs.
+Staged: the app (app/ThemeMania, C#) with python/ThemeManiaEngine.exe (installer/engine_host.py, its Python side),
+and in library/ Setup-Theme.ps1, engine/, themes/ (definitions), and per built theme only what installing needs.
 The backdrop videos and sounds are NOT packaged (~1.1 GB of 1.2 GB): each is cut into parts
 in build/installer/publish/theme-files/ and described in theme_files.json, and the app downloads them when the item
 that uses them (DeskScapes, Sounds) is applied. Only the
@@ -51,7 +53,10 @@ if "--out" in sys.argv:
 REHEARSAL = "--rehearsal" in sys.argv
 if REHEARSAL and os.path.normcase(OUT) == os.path.normcase(DEFAULT_OUT):
     sys.exit("--rehearsal needs --out <another folder>: build/installer is what publish_release.py uploads")
-STAGE = os.path.join(OUT, "stage")
+PACKAGE = os.path.join(OUT, "stage")         # what is packed: the program, with the shipped library inside it
+STAGE = os.path.join(PACKAGE, "library")     # the library: the app copies it to where it lives (app/ThemeMania/Paths.cs)
+APP = os.path.join(LIB, "app", "ThemeMania", "ThemeMania.csproj")
+ENGINE_EXE = os.path.join("python", "ThemeManiaEngine.exe")
 ISCC = os.environ.get("ISCC", r"D:\Tools\InnoSetup\6.7.4\ISCC.exe")
 RELEASE = json.load(open(os.path.join(HERE, "release.json"), encoding="utf-8"))
 VERSION = RELEASE["version"]                 # bump it in installer/release.json for each published release
@@ -96,16 +101,6 @@ def theme_still(slug):
 ART = os.path.join(HERE, "art")       # the Mania-series logo and icon (made with D:\\Projects\\Common\\Mania Font\\tools)
 
 
-def app_logo_png():
-    if os.path.exists(os.path.join(ART, "icon_256.png")):
-        return os.path.join(ART, "icon_256.png")
-    for slug in ("aqua", "reactor"):
-        p = os.path.join(LIB, "build", slug, "artwork", "200", "start", "logo_128.png")
-        if os.path.exists(p):
-            return p
-    return None
-
-
 def app_icon():
     """the installer's icon: the TM icon from art\\, else Aqua's coral emblem tile if built, else Reactor's"""
     if os.path.exists(os.path.join(ART, "icon.ico")):
@@ -120,54 +115,76 @@ def app_icon():
 
 
 def freeze(ico):
-    hidden = ["numpy", "PIL.ImageTk", "PIL.ImageFilter", "PIL.ImageFont", "PIL.ImageDraw", "colorsys", "wave", "zipfile",
-              "xml.dom.minidom", "argparse", "base64", "updater", "assets", "hashlib", "urllib.request", "ssl", "sqlite3",
-              # the theme creator: its core and AI engine, and what engine\motion.py and the build scripts import
-              "theme_maker", "ai_engine", "shared_ai", "PIL.ImageChops", "PIL.ImageOps", "concurrent.futures", "runpy", "tempfile",
-              # its windows: the wizard, Settings > AI Engine, their shared look, and the Tk dialogs they open
-              "creator_ui", "ai_settings_ui", "ui_kit", "tkinter.colorchooser", "tkinter.filedialog",
-              "tkinter.messagebox", "webbrowser", "queue", "threading",
-              # Preview, the notification-area icon and the schedule
-              "app_features", "app_settings", "autostart", "mock_desktop", "preview_ui", "schedule", "schedule_ui",
-              "result_ui", "prompt_ui",
-              "tray", "ctypes.wintypes",
-              # SteelSeries lighting in the theme's colours, through SteelSeries GG
-              "rgb_gamesense", "http.client", "socket",
-              # Logitech lighting, through Logitech G HUB's LED SDK DLL
-              "rgb_logitech", "ctypes", "struct",
-              # the Chrome / Firefox / VS Code / Notepad++ builders and engine\app_install.py
-              "configparser", "glob", "xml.sax.saxutils",
-              # the lock screen and screensaver parts (engine\win_install.py)
-              "winreg",
-              # where the library lives, and Velopack (install, update and uninstall hooks, the update check)
-              "paths", "velopack",
-              # the theme catalogue for the other Mania programs (engine\catalogue.py)
-              "suite", "contextlib", "importlib.util"]
-    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--console", "--name", "ThemeMania",
-           "--distpath", os.path.join(OUT, "dist"), "--workpath", os.path.join(OUT, "work"), "--specpath", OUT]
+    """the engine: every module of installer/ it uses, and what the engine and theme scripts it runs import"""
+    hidden = ["numpy", "PIL.ImageFilter", "PIL.ImageFont", "PIL.ImageDraw", "PIL.ImageChops", "PIL.ImageOps", "PIL.ImageColor",
+              "colorsys", "wave", "zipfile", "xml.dom.minidom", "xml.sax.saxutils", "argparse", "base64", "hashlib",
+              "urllib.request", "ssl", "sqlite3", "concurrent.futures", "runpy", "tempfile", "queue", "threading", "contextlib",
+              "importlib.util", "uuid", "csv", "http.client", "socket", "ctypes", "ctypes.wintypes", "struct", "configparser",
+              "glob", "winreg",
+              # engine_host.py loads these by name, when they are first needed
+              "assets", "release", "theme_maker", "creator", "previews", "ai_engine", "shared_ai", "rgb_gamesense", "rgb_logitech"]
+    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--console", "--name", "ThemeManiaEngine",
+           "--distpath", os.path.join(OUT, "dist"), "--workpath", os.path.join(OUT, "work"), "--specpath", OUT,
+           "--exclude-module", "tkinter"]
     for h in hidden:
         cmd += ["--hidden-import", h]
     if ico:
         cmd += ["--icon", ico]
     cmd += ["--paths", HERE]
-    subprocess.run(cmd + [os.path.join(HERE, "theme_mania.py")], check=True)
+    subprocess.run(cmd + [os.path.join(HERE, "engine_host.py")], check=True)
+
+
+def publish_app():
+    """the app itself, with the .NET it runs on, so that a PC needs nothing installed"""
+    out = os.path.join(OUT, "app")
+    shutil.rmtree(out, ignore_errors=True)
+    subprocess.run(["dotnet", "publish", APP, "-c", "Release", "-r", "win-x64", "--self-contained", f"-p:Version={VERSION}",
+                    "-p:DebugType=none", "-o", out], check=True)
+    return out
+
+
+SPLASH_ROW = 120                       # the height of one row of the start-up screen (app/ThemeMania/SplashWindow)
+
+
+def build_rows(lib, out_dir):
+    """stitch small snapshots of every theme's backdrop into three strips (splash_row1..3.jpg) for the splash
+    background: one picture per theme in each row, a different moment of the backdrop and a different order per row"""
+    from PIL import Image
+    themes = []
+    for slug in sorted(os.listdir(os.path.join(lib, "build"))):
+        d = os.path.join(lib, "build", slug, "backdrop")
+        stills = sorted(f for f in os.listdir(d) if f.startswith("still_") and f.endswith(".png")) if os.path.isdir(d) else []
+        if stills:
+            themes.append([os.path.join(d, f) for f in stills])
+    if not themes:
+        return []
+    os.makedirs(out_dir, exist_ok=True)
+    tw, n, out = round(SPLASH_ROW * 16 / 9), len(themes), []
+    for r in range(3):
+        strip = Image.new("RGB", (tw * n, SPLASH_ROW))
+        for k in range(n):
+            stills = themes[(k * (2 if r == 1 and n % 2 else 1) + r * (n // 3)) % n]     # each row starts elsewhere
+            im = Image.open(stills[min(r, len(stills) - 1) if r < 2 else -1]).convert("RGB")
+            strip.paste(im.resize((tw, SPLASH_ROW), Image.LANCZOS), (k * tw, 0))
+        p = os.path.join(out_dir, f"splash_row{r + 1}.jpg")
+        strip.save(p, quality=88)
+        out.append(p)
+    return out
 
 
 def stage():
     import json
-    if os.path.exists(STAGE):
-        shutil.rmtree(STAGE)
-    copy(os.path.join(OUT, "dist", "ThemeMania"), STAGE)
+    if os.path.exists(PACKAGE):
+        shutil.rmtree(PACKAGE)
+    copy(publish_app(), PACKAGE)
+    copy(os.path.join(OUT, "dist", "ThemeManiaEngine"), os.path.join(PACKAGE, "python"))
+    copy(os.path.join(HERE, "release.json"), os.path.join(PACKAGE, "release.json"))   # the version, and where updates come from
     for f in ("Setup-Theme.ps1", "Build-Theme.ps1", "SETUP.md", "UNDO.md", "README.md"):    # Build-Theme: the theme creator
         copy(os.path.join(LIB, f), os.path.join(STAGE, f))
     copy(os.path.join(HERE, "release.json"), os.path.join(STAGE, "release.json"))     # version + where updates come from
-    logo = app_logo_png()
-    if logo:
-        copy(logo, os.path.join(STAGE, "splash.png"))
     if os.path.isdir(ART):
         copy(ART, os.path.join(STAGE, "art"))
-    import updater
-    updater.build_rows(LIB, os.path.join(STAGE, "art"))      # the splash background: three strips of backdrop snapshots
+    build_rows(LIB, os.path.join(STAGE, "art"))      # the splash background: three strips of backdrop snapshots
     shutil.copytree(os.path.join(LIB, "engine"), os.path.join(STAGE, "engine"),
                     ignore=shutil.ignore_patterns(*ENGINE_SKIP), dirs_exist_ok=True)
     themes = []
@@ -227,7 +244,7 @@ def stage():
     # with the C# compiler that is part of Windows). The program is not signed.
     for f in ("ThemeMania.scr", "ThemeMania.cs"):
         copy(os.path.join(LIB, "shared", "screensaver", f), os.path.join(STAGE, "shared", "screensaver", f))
-    size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(STAGE) for f in fs)
+    size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(PACKAGE) for f in fs)
     print(f"staged {len(themes)} themes ({', '.join(themes)}), {size / 1e6:.0f} MB")
     return themes
 
@@ -240,11 +257,16 @@ Theme Mania itself
     Segoe UI font files are not included (Windows has its own).
 
 Programs and libraries inside the app
-    Python 3 (Python Software Foundation Licence), with Tcl/Tk (Tcl/Tk licence, BSD style)
+    .NET (MIT licence)                             https://dotnet.microsoft.com
+    Avalonia (MIT licence)                         https://avaloniaui.net
+    SkiaSharp and HarfBuzzSharp (MIT licence), with Skia (BSD 3-Clause licence) and HarfBuzz (MIT licence)
+    ANGLE (BSD 3-Clause licence)                   https://chromium.googlesource.com/angle/angle
+    Python 3 (Python Software Foundation Licence)  https://www.python.org
     Pillow (MIT-CMU licence)                       https://python-pillow.github.io
     NumPy (BSD 3-Clause licence)                   https://numpy.org
     PyInstaller's start-up program (GPL 2 or later, with an exception that allows any program to be packaged with it)
-    The Setup program is made with Inno Setup      https://jrsoftware.org/isinfo.php
+    Velopack (MIT licence): Setup and updates      https://velopack.io
+    The program that updates copies up to version 2.1.0 is made with Inno Setup   https://jrsoftware.org/isinfo.php
 """
 LICENCES_FFMPEG = """
 FFmpeg (downloaded separately, only if you ask for it)
@@ -290,11 +312,10 @@ def check_stage():
     import fnmatch
     import zipfile
     bad, notes = [], []
-    rel = lambda p: os.path.relpath(p, STAGE)                                      # noqa: E731
+    rel = lambda p: os.path.relpath(p, PACKAGE)                                    # noqa: E731
     count = total = 0
-    for root, dirs, fs in os.walk(STAGE):
-        inside = rel(root).split(os.sep)
-        app = inside[0] == "_internal"                # the frozen app's own files (PyInstaller's): fonts only
+    for root, dirs, fs in os.walk(PACKAGE):
+        app = rel(root).split(os.sep)[0] != "library"                # the program itself, not the library: fonts only
         for d in dirs:
             if d.lower() in ("__pycache__", "blender") or (not app and d.lower() in BANNED_FOLDERS):
                 bad.append(f"folder that must not ship: {rel(os.path.join(root, d))}")
@@ -315,14 +336,20 @@ def check_stage():
     icons = os.path.join(STAGE, "shared", "icons")
     if sorted(os.listdir(icons)) != ["machine.txt"] or os.path.getsize(os.path.join(icons, "machine.txt")):
         bad.append("shared\\icons must hold only an empty machine.txt (never this PC's icons)")
-    for need in ("ThemeMania.exe", "Setup-Theme.ps1", "Build-Theme.ps1", "release.json", "LICENCES.txt", "theme_files.json",
-                 r"art\icon.ico", r"art\logo.png", r"engine\motion.py", r"shared\screensaver\ThemeMania.scr",
+    for need in ("ThemeMania.exe", ENGINE_EXE, "release.json"):
+        if not os.path.exists(os.path.join(PACKAGE, need)):
+            bad.append(f"missing: {need}")
+    if os.path.exists(os.path.join(PACKAGE, "Setup-Theme.ps1")):
+        bad.append("Setup-Theme.ps1 is beside the program: the library belongs in library\\")
+    for need in ("Setup-Theme.ps1", "Build-Theme.ps1", "release.json", "LICENCES.txt", "theme_files.json",
+                 r"art\icon.ico", r"art\logo.png", r"art\splash_row1.jpg", r"engine\motion.py", r"engine\catalogue.py", r"shared\screensaver\ThemeMania.scr",
                  r"shared\screensaver\ThemeMania.cs", r"shared\browser_fields\manifest.json",
                  r"shared\template_backup"):
         if not os.path.exists(os.path.join(STAGE, need)):
             bad.append(f"missing: {need}")
-    if json.load(open(os.path.join(STAGE, "release.json"), encoding="utf-8"))["version"] != VERSION:
-        bad.append("release.json in the package is not this version")
+    for folder in (PACKAGE, STAGE):
+        if json.load(open(os.path.join(folder, "release.json"), encoding="utf-8"))["version"] != VERSION:
+            bad.append(f"release.json in {folder} is not this version")
 
     files = json.load(open(os.path.join(STAGE, "theme_files.json"), encoding="utf-8"))
     want = sorted(s for s in os.listdir(os.path.join(LIB, "themes"))
@@ -458,7 +485,7 @@ def report_check():
     return not bad
 
 
-PACK_ID = "ThemeManiaApp"                     # Velopack's id: the program's folder under %LOCALAPPDATA% (see paths.py)
+PACK_ID = "ThemeManiaApp"                     # Velopack's id: the program's folder under %LOCALAPPDATA% (see app/ThemeMania/Paths.cs)
 RELEASES = os.path.join(OUT, "Releases")      # Velopack's packages; kept between versions so updates can be deltas
 
 
@@ -467,7 +494,7 @@ def velopack(ico):
     package, a delta against the last version found in Releases, and the release feed (releases.win.json)"""
     os.makedirs(RELEASES, exist_ok=True)
     subprocess.run(["dotnet", "tool", "restore"], cwd=LIB, check=True, stdout=subprocess.DEVNULL)
-    cmd = ["dotnet", "vpk", "pack", "--packId", PACK_ID, "--packVersion", VERSION, "--packDir", STAGE,
+    cmd = ["dotnet", "vpk", "pack", "--packId", PACK_ID, "--packVersion", VERSION, "--packDir", PACKAGE,
            "--mainExe", "ThemeMania.exe", "--packTitle", "Theme Mania", "--packAuthors", "Theme Library",
            "--runtime", "win-x64", "--shortcuts", "Desktop,StartMenuRoot", "--outputDir", RELEASES]
     if ico:
@@ -483,7 +510,7 @@ def velopack(ico):
 # Up to 2.1.0 the app updated itself with an Inno Setup program: it downloads the parts setup.json describes and runs
 # the result with /SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 /DIR=<its folder>. Those copies know nothing of
 # Velopack, so every release still carries such a program: this bridge. It installs nothing itself. It names the old
-# folder as the library (location.json, see paths.py: the downloaded files and everything Windows uses stay put), runs
+# folder as the library (location.json, see Paths.cs: the downloaded files and everything Windows uses stay put), runs
 # Velopack's Setup, then removes the old program files, its uninstall entry and its Start menu group, and opens the
 # new Theme Mania.
 BRIDGE = r"""

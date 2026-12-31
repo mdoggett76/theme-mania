@@ -41,3 +41,7 @@ template_backup/
 *.psd
 *.exr
 *.hdr
+
+# What dotnet makes from the app
+bin/
+obj/
