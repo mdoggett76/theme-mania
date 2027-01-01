@@ -12,8 +12,8 @@
            its still. The screensaver step also compiles the shared shared\screensaver\ThemeMania.scr when its
            source is newer, with the C# compiler that is part of Windows.)
 
-  Needs Python 3 with Pillow and numpy (python -m pip install pillow numpy), the .NET 10 SDK (the firefox, vscode and
-  notepadpp steps are C#, in app\ThemeMania.Builder) and, for the videos, ffmpeg.
+  Needs Python 3 with Pillow and numpy (python -m pip install pillow numpy), the .NET 10 SDK (the steps from edge on
+  are C#, in app\ThemeMania.Builder) and, for the videos, ffmpeg.
   Then install with Setup-Theme.ps1.
 #>
 param([Parameter(Mandatory)][string]$Theme, [switch]$Render, [string[]]$Only)
@@ -60,6 +60,8 @@ function Cs($step) {                            # a step that is C#. It reads pa
   Show @(& $exe $step $out)
 }
 
+function Icon { Py (Join-Path $Lib 'engine\browser_icon.py') | Out-Null }      # for Edge and Chrome: the emblems are still drawn by Python
+
 Step info 'theme facts for the setup scripts' { Py (Join-Path $Lib 'engine\theme.py') }
 Step backdrop 'animated backdrop' {
   Py (Script 'backdrop.py') stills
@@ -82,13 +84,13 @@ Step icons 'icons: system icons, app tiles, recoloured app icons' {
   } else { Py (Join-Path $Lib 'engine\icons.py') system }
 }
 Step sounds 'sound scheme' { Py (Script 'sounds.py') }
-Step edge 'Edge theme' { Py (Join-Path $Lib 'engine\edge_theme.py') }
-Step opus 'Directory Opus theme' { Py (Join-Path $Lib 'engine\opus_theme.py') }
-Step chrome 'Chrome theme' { Py (Join-Path $Lib 'engine\chrome_theme.py') }
+Step edge 'Edge theme' { Icon; if (-not $LASTEXITCODE) { Cs edge } }
+Step opus 'Directory Opus theme' { Cs opus }
+Step chrome 'Chrome theme' { Icon; if (-not $LASTEXITCODE) { Cs chrome } }
 Step firefox 'Firefox theme' { Cs firefox }
 Step vscode 'VS Code colour theme' { Cs vscode }
 Step notepadpp 'Notepad++ theme' { Cs notepadpp }
-Step lockscreen 'lock screen picture' { Py (Join-Path $Lib 'engine\lockscreen.py') }
-Step screensaver 'screensaver' { Py (Join-Path $Lib 'engine\screensaver.py') }
+Step lockscreen 'lock screen picture' { Cs lockscreen }
+Step screensaver 'screensaver' { Cs screensaver }
 Write-Host "`nBuilt $Theme into $out" -ForegroundColor Cyan
 Write-Host "Install it with:  Setup-Theme.ps1 -Theme $slug  (add -DryRun to preview)"

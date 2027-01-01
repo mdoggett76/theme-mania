@@ -37,6 +37,7 @@ import json
 import os
 import re
 import shutil
+import filecmp
 import subprocess
 import sys
 
@@ -147,8 +148,12 @@ def publish_app():
     for name in sorted(os.listdir(builder)):
         if name in BUILDER_FILES:
             shutil.copy2(os.path.join(builder, name), os.path.join(out, name))
+        elif name.endswith(".pdb"):                      # for debugging only (the picture library brings one)
+            continue
         elif not os.path.exists(os.path.join(out, name)):
             sys.exit(f"the builder needs {name}, which the app does not carry")
+        elif not filecmp.cmp(os.path.join(builder, name), os.path.join(out, name), shallow=False):
+            sys.exit(f"the builder and the app carry different versions of {name}: give both the same version of its package")
     return out
 
 

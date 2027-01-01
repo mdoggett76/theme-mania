@@ -84,9 +84,7 @@ public class Setup
         {
             var kept = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Python-output.json")))!;
             string from = Path.Combine(folder, "in.json"), to = Path.Combine(folder, "out.json");
-            var palette = kept["aqua"]!["palette"]!;
-            palette["values"]!["RED"] = new JsonArray(255, 0, 64);                  // the kept palettes have only what the build steps read
-            File.WriteAllText(Path.Combine(folder, "palette.json"), palette.ToJsonString());
+            File.WriteAllText(Path.Combine(folder, "palette.json"), kept["aqua"]!["palette"]!.ToJsonString());
             File.WriteAllText(from, """{"profiles":{"list":[{"name":"Zoë"}],"defaults":{"historySize":5}},"schemes":[{"name":"Aqua","old":1},{"name":"Other"}],"copyOnSelect":true}""");
             Assert.Equal(0, Builder.Program.Run(["terminal", folder, from, to], _ => { }));
             var now = JsonNode.Parse(File.ReadAllText(to, Encoding.UTF8))!;

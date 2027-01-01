@@ -60,20 +60,40 @@ public readonly record struct Rgb(int R, int G, int B)
     /// <summary>Two clearly coloured colours of nearly the same hue (a light blue and a mid blue) read as one colour in code.</summary>
     public static bool SameFamily(Rgb a, Rgb b)
     {
-        var (hueA, saturationA) = a.Hue();
-        var (hueB, saturationB) = b.Hue();
+        var (hueA, saturationA, _) = a.Hsv();
+        var (hueB, saturationB, _) = b.Hsv();
         double gap = Math.Abs(hueA - hueB) * 360;
         return saturationA >= 0.25 && saturationB >= 0.25 && Math.Min(gap, 360 - gap) < 28;
     }
 
-    /// <summary>Hue (0 to 1) and saturation, as Python's colorsys.rgb_to_hsv works them out.</summary>
-    private (double Hue, double Saturation) Hue()
+    /// <summary>Hue, saturation and value (each 0 to 1), as Python's colorsys.rgb_to_hsv works them out.</summary>
+    public (double Hue, double Saturation, double Value) Hsv()
     {
         double r = R / 255.0, g = G / 255.0, b = B / 255.0;
         double high = Math.Max(r, Math.Max(g, b)), low = Math.Min(r, Math.Min(g, b)), range = high - low;
-        if (range == 0) return (0, 0);
+        if (range == 0) return (0, 0, high);
         double rc = (high - r) / range, gc = (high - g) / range, bc = (high - b) / range;
         double hue = (r == high ? bc - gc : g == high ? 2 + rc - bc : 4 + gc - rc) / 6 % 1;
-        return (hue < 0 ? hue + 1 : hue, range / high);
+        return (hue < 0 ? hue + 1 : hue, range / high, high);
+    }
+
+    /// <summary>Hue, lightness and saturation (each 0 to 1), as Python's colorsys.rgb_to_hls works them out.</summary>
+    public (double Hue, double Lightness, double Saturation) Hls()
+    {
+        double high = Math.Max(R, Math.Max(G, B)) / 255.0, low = Math.Min(R, Math.Min(G, B)) / 255.0;
+        double sum = high + low, lightness = sum / 2;
+        return high == low ? (0, lightness, 0) : (Hsv().Hue, lightness, (high - low) / (lightness <= 0.5 ? sum : 2 - high - low));
+    }
+
+    public static Rgb FromHls(double hue, double lightness, double saturation)
+    {
+        double high = lightness <= 0.5 ? lightness * (1 + saturation) : lightness + saturation - lightness * saturation, low = 2 * lightness - high;
+        int Part(double h)
+        {
+            h = (h % 1 + 1) % 1;
+            double v = h < 1.0 / 6 ? low + (high - low) * h * 6 : h < 0.5 ? high : h < 2.0 / 3 ? low + (high - low) * (2.0 / 3 - h) * 6 : low;
+            return (int)Math.Round((saturation == 0 ? lightness : v) * 255);
+        }
+        return new(Part(hue + 1.0 / 3), Part(hue), Part(hue - 1.0 / 3));
     }
 }

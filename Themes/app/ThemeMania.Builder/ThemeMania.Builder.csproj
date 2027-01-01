@@ -18,4 +18,11 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
+  <!-- Pictures. The version is the one Avalonia.Skia brings to the app, whose copy the package shares: change both together. -->
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" Condition="$([MSBuild]::IsOSPlatform('Linux')) And '$(RuntimeIdentifier)' == ''" />
+    <EmbeddedResource Include="opus_template.json" LogicalName="opus_template.json" />
+  </ItemGroup>
+
 </Project>

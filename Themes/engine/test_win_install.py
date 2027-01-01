@@ -1,4 +1,4 @@
-"""Tests for the LockScreen and Screensaver parts (app/ThemeMania.Builder/Setup/DesktopParts.cs) and the builders behind them.
+"""Tests for the LockScreen and Screensaver parts (app/ThemeMania.Builder/Setup/DesktopParts.cs).
 Nothing real is touched: Windows' registry values and screen size are a JSON file in a temporary folder
 (THEME_WIN_STATE), and the theme build, the screensaver's folder and its program are made-up files there too.
 
@@ -8,13 +8,11 @@ Nothing real is touched: Windows' registry values and screen size are a JSON fil
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
 BUILDER = os.environ.get("THEME_BUILDER") or os.path.join(LIB, "app", "ThemeMania.Builder", "bin", "Debug", "net10.0",
                                                           "ThemeManiaBuilder" + (".exe" if os.name == "nt" else ""))
 
@@ -305,37 +303,6 @@ class Screensaver(Base):
         kept = [f for f in os.listdir(self.backup) if f.endswith("ThemeMania.scr")]
         self.assertEqual(len(kept), 1)
         self.assertEqual(open(os.path.join(self.backup, kept[0])).read(), "MZ program v1")
-
-
-class Builders(unittest.TestCase):
-    """the picture maker's fitting, and that the screensaver's source still compiles (when Windows has the compiler)"""
-
-    def test_cover_fills_and_keeps_the_middle(self):
-        os.environ.setdefault("THEME", "reactor")
-        try:
-            import lockscreen as L
-        except SystemExit:
-            self.skipTest("no themes folder")
-        from PIL import Image
-        img = Image.new("RGB", (400, 100), (255, 0, 0))
-        img.paste((0, 0, 255), (150, 0, 250, 100))                # a blue band in the middle
-        out = L.cover(img, (160, 90))
-        self.assertEqual(out.size, (160, 90))
-        self.assertGreater(out.getpixel((80, 45))[2], 200)
-        out = L.cover(Image.new("RGB", (100, 400)), (160, 90))
-        self.assertEqual(out.size, (160, 90))
-        self.assertEqual(L.frame_of("still_0450.png"), 450)
-
-    def test_screensaver_source_compiles(self):
-        import screensaver as S
-        if not S.find_csc():
-            self.skipTest("no csc.exe on this PC")
-        with tempfile.TemporaryDirectory() as tmp:
-            out = os.path.join(tmp, "Test.scr")
-            ok, text = S.compile_program(S.SOURCE, out)
-            self.assertTrue(ok, text)
-            self.assertEqual(open(out, "rb").read(2), b"MZ")
-            self.assertFalse(S.stale(S.SOURCE, out))
 
 
 if __name__ == "__main__":

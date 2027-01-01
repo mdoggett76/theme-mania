@@ -96,7 +96,7 @@ if ($Check) {
   if (-not $st) { try { $st = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction Stop).SteamPath -replace '/', '\' } catch { $st = 'D:\Steam' } }
   $stInst = Test-Path ([IO.Path]::Combine($st, 'steamui\css'))
   $mil = Test-Path ([IO.Path]::Combine($st, 'millennium'))
-  Row 'Steam' 'Steam (Millennium)' $stInst ($mil -and $py) $(if (-not $stInst) { 'Install Steam' } elseif (-not $mil) { 'Install the Millennium add-on' } elseif (-not $py) { 'Needs Python with Pillow' } elseif (Proc 'steam') { 'Steam closes and restarts' } else { '' })
+  Row 'Steam' 'Steam (Millennium)' $stInst ($mil -and $cs -and $palette) $(if (-not $stInst) { 'Install Steam' } elseif (-not $mil) { 'Install the Millennium add-on' } elseif (-not $cs) { $csNote } elseif (-not $palette) { 'Needs Python with Pillow' } elseif (Proc 'steam') { 'Steam closes and restarts' } else { '' })
   $edge = (Test-Path "$pf86\Microsoft\Edge\Application\msedge.exe") -or (Test-Path "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
   Row 'Edge' 'Microsoft Edge' $edge $true $(if (-not $edge) { 'Install Microsoft Edge' } else { 'Edge restarts to load the theme' })
   $dop = Test-Path (Join-Path $env:ProgramFiles 'GPSoftware\Directory Opus\dopus.exe')
@@ -121,7 +121,7 @@ if ($Check) {
   Row 'LockScreen' 'Lock screen picture' $true ($lsBuilt -and $cs) $(if (-not $lsBuilt) { 'No lock screen picture built for this theme (its backdrop is not made yet)' } elseif (-not $cs) { $csNote } else { 'Takes the place of Windows Spotlight on the lock screen' })
   $scrBuilt = Test-Path (Join-Path $Build 'screensaver\screensaver.json')
   $scrDir = Join-Path $Lib 'shared\screensaver'
-  $scrProgram = (Test-Path (Join-Path $scrDir 'ThemeMania.scr')) -or ($py -and (Test-Path (Join-Path $scrDir 'ThemeMania.cs')) -and [bool](@('Framework64', 'Framework') | Where-Object { Test-Path "$env:WINDIR\Microsoft.NET\$_\v4.0.30319\csc.exe" }))
+  $scrProgram = (Test-Path (Join-Path $scrDir 'ThemeMania.scr')) -or ((Test-Path (Join-Path $scrDir 'ThemeMania.cs')) -and [bool](@('Framework64', 'Framework') | Where-Object { Test-Path "$env:WINDIR\Microsoft.NET\$_\v4.0.30319\csc.exe" }))
   Row 'Screensaver' 'Screensaver (backdrop video)' $true ($scrBuilt -and $scrProgram -and $cs) $(if (-not $scrBuilt) { 'No screensaver built for this theme' } elseif (-not $scrProgram) { 'The screensaver program is missing' } elseif (-not $cs) { $csNote } else { 'Plays the backdrop video without sound; a wait you have set is kept' })
   [pscustomobject]@{ theme = $slug; name = $ThemeName; parts = $rows } | ConvertTo-Json -Depth 4
   return
@@ -171,6 +171,8 @@ function Cs {                                     # the C# half of the engine (e
   & $exe @args
   if ($LASTEXITCODE -ne 0) { throw "ThemeManiaBuilder $($args -join ' ') failed (exit $LASTEXITCODE)" }
 }
+function Test-Palette { $havePython -or (Test-Path (Join-Path $Build 'palette.json')) }     # can the theme's colours be read?
+function Update-Palette { if ($havePython -and (Test-PaletteOld)) { Py (Join-Path $Engine 'theme.py') palette | Out-Null } }
 function Installer($part, [string[]]$more) {      # one part put in place by the C# half: says what it does, gives its RESULT line
   $a = @('install', $part, '--library', $Lib, '--theme', $slug) + @($more)
   if ($DryRun) { $a += '--dry-run' }
@@ -249,7 +251,7 @@ $havePython = $false
 if ($env:THEME_PYTHON) { $havePython = $true; Say "Python: the installer's built-in runner" }
 else { try { $v = & python -I -c "import PIL, sys; print(sys.version.split()[0], PIL.__version__)" 2>$null; if ($LASTEXITCODE -eq 0) { $havePython = $true; Say "Python $v (with Pillow)" } } catch { } }
 if (-not $havePython) {
-  Say 'Python 3 with Pillow not found. The Steam part and the theme of the Mania suite need it:' 'Yellow'
+  Say 'Python 3 with Pillow not found. The theme of the Mania suite and the icons of your own programs need it:' 'Yellow'
   Say '    winget install Python.Python.3.12   then   python -m pip install pillow numpy' 'Yellow'
 }
 foreach ($p in "$ThemeName.wba", "$ThemeName.CursorFX", 'icons\out\system', 'edge_theme') {   # backdrop, sounds, startup video: checked by their parts (the packaged installer downloads them)
@@ -524,12 +526,12 @@ Part 'Terminal' {
   $promptNote = Set-ThemePrompt
   $wt ="$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
   if (-not (Test-Path $wt)) { Result 'Terminal' 'skipped' "open Windows Terminal once first so it creates its settings; $promptNote"; return }
-  if (-not $havePython -and -not (Test-Path (Join-Path $Build 'palette.json'))) { Result 'Terminal' 'skipped' "needs Python + Pillow; $promptNote"; return }
+  if (-not (Test-Palette)) { Result 'Terminal' 'skipped' "needs Python + Pillow; $promptNote"; return }
   $out = Join-Path $Build 'wt\settings.json'
   Backup $wt
   Act "add the $ThemeName colour scheme and theme to Windows Terminal (keeps your profiles)" {
     New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
-    if ($havePython -and (Test-PaletteOld)) { Py (Join-Path $Engine 'theme.py') palette | Out-Null }
+    Update-Palette
     Cs terminal $Build $wt $out | Out-Null
     Copy-Item $out $wt -Force
   }
@@ -547,7 +549,7 @@ Part 'Steam' {
     $Manual.Add("Steam: install Millennium with $Lib\shared\downloads\millennium\MillenniumInstaller-Windows.exe (start Steam once afterwards), then run  -Only Steam  again.")
     return
   }
-  if (-not $havePython) { Result 'Steam' 'skipped' 'needs Python + Pillow'; return }
+  if (-not (Test-Palette)) { Result 'Steam' 'skipped' 'needs Python + Pillow'; return }
   $steamExe = [IO.Path]::Combine($Steam, 'steam.exe')
   $steamWasOpen = [bool](Running 'steam')
   if (-not (Close-App 'Steam' @('steam', 'steamwebhelper') { Start-AsUser $steamExe '-shutdown' } 'It has to close while its theme is built (if a game or download is running, answer n).')) {
@@ -555,14 +557,14 @@ Part 'Steam' {
     $Manual.Add("Steam: exit Steam (Steam menu > Exit), then run  Setup-Theme.ps1 -Theme $slug -Only Steam  again.")
     return
   }
-  $env:THEME_STEAM = $Steam
-  Act "build the $ThemeName Steam theme from this Steam version into $Steam\millennium\themes\$ThemeName" { Py (Join-Path $Engine 'steam_theme.py') | Select-Object -Last 1 | Out-Host }
+  Act "build the $ThemeName Steam theme from this Steam version into $Steam\millennium\themes\$ThemeName" {
+    Update-Palette
+    Cs steam $Build $Steam | Select-Object -Last 1 | Out-Host
+  }
   $cfg = ([IO.Path]::Combine($Steam, 'millennium\config\config.json'))
   if (Test-Path $cfg) {
     Backup $cfg
-    Act "make $ThemeName the active Millennium theme" {
-      Py -c "import json,sys; p=sys.argv[1]; c=json.load(open(p,encoding='utf-8')); c.setdefault('themes',{})['activeTheme']=sys.argv[2]; json.dump(c,open(p,'w',encoding='utf-8'),indent=2)" $cfg $ThemeName
-    }
+    Act "make $ThemeName the active Millennium theme" { Cs steam-select $Build $cfg }
     Result 'Steam' 'done' "theme built and selected$(if ($steamWasOpen) { ', Steam restarted' })"
   } else {
     Result 'Steam' 'done' 'theme built'
@@ -618,7 +620,7 @@ Part 'Edge' {
   else { Result 'Edge' 'done' 'theme loaded (Edge keeps it from now on)' }
 }
 Part 'Opus' {
-  # A Lister Theme (.dlt, built by engine\opus_theme.py) holds colours only. Copy it into Opus's Themes folder and
+  # A Lister Theme (.dlt, built by ThemeManiaBuilder.exe) holds colours only. Copy it into Opus's Themes folder and
   # load it with Opus's own command (Prefs THEMENAME=<name> THEMELOAD) - no dialogs, Opus stays open. That command
   # keeps no backup of the old colours, so prefs.oxc is backed up first. Opus saves the new colours within ~20 s.
   $dopus = Join-Path $env:ProgramFiles 'GPSoftware\Directory Opus'
@@ -716,10 +718,6 @@ Part 'Screensaver' {
   # One program for every theme: ThemeMania.scr is copied to %LOCALAPPDATA%\ThemeMania\Screensaver with a
   # screensaver.ini naming the theme's backdrop video, and Windows is pointed at it (Control Panel\Desktop
   # SCRNSAVE.EXE). The wait is only set when there is none. The screensaver set before is noted for undo.
-  if ($havePython -and -not $DryRun -and -not (Test-Path (Join-Path $Lib 'shared\screensaver\ThemeMania.scr'))) {
-    try { Act "make ThemeMania.scr from its source with Windows' own C# compiler" { Py (Join-Path $Engine 'screensaver.py') compile | Select-Object -Last 1 | Out-Host } }
-    catch { Say "    $($_.Exception.Message)" 'Yellow' }          # the part then says that the program is missing
-  }
   $r = Installer 'screensaver' @('--backup', $BackupDir, '--monitors', $Monitors)
   Result 'Screensaver' $r.status $r.note
 }
