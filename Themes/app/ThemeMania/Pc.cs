@@ -35,7 +35,11 @@ public class Pc(string library)
         };
         foreach (var arg in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(library, "Setup-Theme.ps1") }.Concat(args))
             start.ArgumentList.Add(arg);
-        if (Engine.Packaged is { } python) start.Environment["THEME_PYTHON"] = python;         // so the PC needs no Python of its own
+        if (Engine.Packaged is { } python)
+        {
+            start.Environment["THEME_PYTHON"] = python;                                        // so the PC needs no Python of its own
+            start.Environment["THEME_BUILDER"] = Path.Combine(Paths.Program, "ThemeManiaBuilder.exe");
+        }
         return start;
     }
 

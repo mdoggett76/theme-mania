@@ -65,7 +65,7 @@ RELEASE = json.load(open(os.path.join(HERE, "release.json"), encoding="utf-8"))
 VERSION = RELEASE["version"]                 # bump it in installer/release.json for each published release
 
 THEME_KEEP = [                         # per theme: files/folders under build/<theme>/ that installing needs
-    "theme.json", "{name}.wba", "{name}.CursorFX", "edge_theme", "opus", "icons/out/system", "backdrop/{still}",
+    "theme.json", "palette.json", "{name}.wba", "{name}.CursorFX", "edge_theme", "opus", "icons/out/system", "backdrop/{still}",
     "chrome_theme", "firefox", "vscode", "notepadpp",
     "lockscreen", "screensaver",                                               # the lock screen pictures; what the screensaver plays
     "artwork/200/start/startbutton_normal.png", "cursors/preview_1x.png",      # small: what Preview… shows
@@ -216,6 +216,8 @@ def stage():
             print(f"REHEARSAL: {t['name']} has no backdrop video yet: staged without its video download")
         shutil.copytree(tdir, os.path.join(STAGE, "themes", slug),
                         ignore=shutil.ignore_patterns("__pycache__", "blender", "*.blend"))
+        subprocess.run([sys.executable, "-I", os.path.join(LIB, "engine", "theme.py"), "palette"],     # Windows Terminal's
+                       env=dict(os.environ, THEME=slug), check=True, stdout=subprocess.DEVNULL)        # part reads its colours
         for item in THEME_KEEP:
             rel = item.format(name=t["name"], still=theme_still(slug))
             copy(os.path.join(LIB, "build", slug, rel), os.path.join(STAGE, "build", slug, rel))
@@ -351,7 +353,7 @@ def check_stage():
     if os.path.exists(os.path.join(PACKAGE, "Setup-Theme.ps1")):
         bad.append("Setup-Theme.ps1 is beside the program: the library belongs in library\\")
     for need in ("Setup-Theme.ps1", "Build-Theme.ps1", "release.json", "LICENCES.txt", "theme_files.json",
-                 r"art\icon.ico", r"art\logo.png", r"art\splash_row1.jpg", r"engine\motion.py", r"engine\catalogue.py", r"shared\screensaver\ThemeMania.scr",
+                 r"art\icon.ico", r"art\logo.png", r"art\splash_row1.jpg", r"engine\motion.py", r"engine\catalogue.py", r"engine\Builder.ps1", r"shared\screensaver\ThemeMania.scr",
                  r"shared\screensaver\ThemeMania.cs", r"shared\browser_fields\manifest.json",
                  r"shared\template_backup"):
         if not os.path.exists(os.path.join(STAGE, need)):
@@ -381,7 +383,7 @@ def check_stage():
             bad.append(f"{slug}: no theme.json")
             continue
         name = t["name"]
-        needs = [r"..\..\themes\%s\theme.py" % slug, f"{name}.wba", f"{name}.CursorFX", r"edge_theme\manifest.json",
+        needs = [r"..\..\themes\%s\theme.py" % slug, "palette.json", f"{name}.wba", f"{name}.CursorFX", r"edge_theme\manifest.json",
                  r"opus\opus.json", r"icons\out\system", "backdrop\\" + theme_still(slug), r"chrome_theme\manifest.json",
                  r"firefox\firefox.json", r"vscode\vscode.json", r"notepadpp\npp.json", r"lockscreen\lockscreen.json",
                  r"lockscreen\lockscreen_2560x1440.jpg", r"screensaver\screensaver.json",

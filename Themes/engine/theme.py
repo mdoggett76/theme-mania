@@ -9,6 +9,7 @@ modules (rules.py, sounds.py, backdrop.py) that replace the engine's for things 
 
     python engine\\theme.py export     writes build\\<theme>\\theme.json for the PowerShell scripts, and palette.json for
                                      the build steps that are C# (app\\ThemeMania.Builder)
+    python engine\\theme.py palette    writes palette.json only
     python engine\\theme.py list       lists the themes
 """
 import importlib.util
@@ -158,6 +159,7 @@ def export_palette():
     sys.path.insert(0, ENGINE)
     import palette
     values = {k: v for k, v in vars(palette).items() if k.isupper() and isinstance(v, (str, int, float, bool, list, tuple, dict))}
+    os.makedirs(BUILD, exist_ok=True)
     p = build("palette.json")
     with open(p, "w", encoding="utf-8") as f:
         json.dump({"format": PALETTE_FORMAT, "slug": SLUG, "values": values}, f, indent=1)
@@ -165,4 +167,4 @@ def export_palette():
 
 
 if __name__ == "__main__":
-    export()
+    export_palette() if sys.argv[1:2] == ["palette"] else export()

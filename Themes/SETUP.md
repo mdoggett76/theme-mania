@@ -179,6 +179,6 @@ See `UNDO.md`. In short:
 - **Icons:** run `engine\apply_icons.ps1 -Theme <theme> -Part <part> -Restore` for each part. The state files in
   `C:\Users\Public\Documents\Theme Icons` hold the original values.
 - **Lock screen:** run `engine\set_lockscreen.ps1 -Restore -From <setup backup folder>`.
-- **Screensaver:** run `python -I engine\win_install.py screensaver --restore`.
+- **Screensaver:** run `& "$env:LOCALAPPDATA\ThemeManiaApp\current\ThemeManiaBuilder.exe" restore screensaver` in PowerShell.
 - **Files:** the setup backup folder has every file the script replaced.
 - **Reactor's original install:** `Reactor\backups\2026-12-10_before_cursor_icons\RESTORE.md`.

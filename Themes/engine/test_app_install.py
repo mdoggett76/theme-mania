@@ -1,22 +1,23 @@
-"""Tests for engine/app_install.py against made-up profile folders in a temporary folder. Nothing real is touched:
-every program's folders are pointed at the temporary folder through the THEME_* variables app_install.py reads.
+"""Tests for putting the browser and editor themes in place (app/ThemeMania.Builder/Setup/AppThemes.cs) against made-up
+profile folders in a temporary folder. Nothing real is touched: every program's folders are pointed at the temporary
+folder through the THEME_* variables AppThemes.cs reads.
 
+    dotnet build app/ThemeMania.Builder
     python -I engine/test_app_install.py            (needs build\\reactor built: Build-Theme.ps1 -Theme reactor -Only chrome,firefox,vscode,notepadpp)
 """
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 import xml.dom.minidom
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import app_install as A  # noqa: E402
-
+LIB = os.path.dirname(HERE)
+BUILDER = os.environ.get("THEME_BUILDER") or os.path.join(LIB, "app", "ThemeMania.Builder", "bin", "Debug", "net10.0",
+                                                          "ThemeManiaBuilder" + (".exe" if os.name == "nt" else ""))
 THEME = os.environ.get("TEST_THEME", "reactor")
-BUILD = os.path.join(A.LIB, "build", THEME)
+BUILD = os.path.join(LIB, "build", THEME)
 
 CONFIG_XML = """<?xml version="1.0" encoding="UTF-8" ?>\r
 <NotepadPlus>\r
@@ -70,8 +71,7 @@ class Base(unittest.TestCase):
         return open(os.path.join(self.root, rel), encoding="utf-8", newline="").read()
 
     def run_app(self, app, *more):
-        res = subprocess.run([sys.executable, "-I", os.path.join(HERE, "app_install.py"), app, "--theme", THEME,
-                              "--backup", self.backup, *more], env=self.env, capture_output=True, text=True)
+        res = subprocess.run([BUILDER, "install", app, "--library", LIB, "--theme", THEME, "--backup", self.backup, *more], env=self.env, capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         line = [ln for ln in res.stdout.splitlines() if ln.startswith("RESULT ")][-1]
         return json.loads(line[7:]), res.stdout
@@ -83,43 +83,6 @@ class Base(unittest.TestCase):
                 p = os.path.join(d, f)
                 out[os.path.relpath(p, self.root)] = open(p, "rb").read()
         return out
-
-
-class Jsonc(unittest.TestCase):
-    def test_replace_keeps_everything_else(self):
-        new = A.jsonc_set(SETTINGS, "workbench.colorTheme", "Theme Mania X")
-        self.assertEqual(new, SETTINGS.replace('"Default Dark+"', '"Theme Mania X"'))
-        self.assertEqual(A.jsonc_get(new, "workbench.colorTheme"), "Theme Mania X")
-        self.assertEqual(A.jsonc_get(new, "editor.fontSize"), 14)
-
-    def test_add_when_missing(self):
-        src = '{\r\n  // only this\r\n  "a": 1\r\n}\r\n'
-        new = A.jsonc_set(src, "workbench.colorTheme", "T")
-        self.assertEqual(new, '{\r\n  "workbench.colorTheme": "T",\r\n  // only this\r\n  "a": 1\r\n}\r\n')
-
-    def test_empty_forms(self):
-        self.assertEqual(json.loads(A.jsonc_set("", "k", "v")), {"k": "v"})
-        self.assertEqual(json.loads(A.jsonc_set("{}", "k", "v")), {"k": "v"})
-        self.assertEqual(json.loads(A.jsonc_set("{\n}\n", "k", "v")), {"k": "v"})
-        self.assertIn("// c", A.jsonc_set("{ // c\n}", "k", "v"))
-
-    def test_nested_key_of_the_same_name_is_not_touched(self):
-        src = '{ "[python]": { "workbench.colorTheme": "inner" }, "x": "\\"workbench.colorTheme\\": 1" }'
-        new = A.jsonc_set(src, "workbench.colorTheme", "T")
-        self.assertIn('"inner"', new)
-        self.assertEqual(A.jsonc_get(new, "workbench.colorTheme"), "T")
-        self.assertEqual(new.count('"T"'), 1)
-
-    def test_not_an_object(self):
-        for bad in ("[1,2]", "hello", '{ "a" 1 }', '{ "a": 1'):
-            with self.assertRaises(ValueError, msg=bad):
-                A.jsonc_set(bad, "k", "v")
-
-    def test_scalars_and_trailing_commas(self):
-        src = '{"a":true,"b":12,"c":null,}'
-        new = A.jsonc_set(src, "b", "T")
-        self.assertEqual(new, '{"a":true,"b":"T","c":null,}')
-        self.assertIs(A.jsonc_get(src, "a"), True)
 
 
 class Chrome(Base):
@@ -138,7 +101,7 @@ class Chrome(Base):
         self.assertEqual(before, self.tree())
 
     def test_already_loaded(self):
-        both = [os.path.join(BUILD, "chrome_theme"), os.path.join(A.LIB, "shared", "browser_fields")]
+        both = [os.path.join(BUILD, "chrome_theme"), os.path.join(LIB, "shared", "browser_fields")]
         self.put("chrome/Default/Secure Preferences", json.dumps({"extensions": {"settings": {"a": {"path": both[0]}, "b": {"path": both[1]}}}}))
         res, _ = self.run_app("chrome")
         self.assertEqual(res["status"], "done")

@@ -53,6 +53,7 @@ if (-not (Test-Path (Join-Path $Build 'theme.json'))) {
 }
 . (Join-Path $Engine 'ThemeInfo.ps1')
 . (Join-Path $Engine 'Shell.ps1')
+. (Join-Path $Engine 'Builder.ps1')
 $T = Get-ThemeInfo $slug
 $ThemeName = $T.name
 
@@ -61,6 +62,8 @@ if ($Check) {
   $pf86 = ${env:ProgramFiles(x86)}
   $py = [bool]$env:THEME_PYTHON
   if (-not $py) { try { & python -I -c "import PIL" 2>$null; $py = ($LASTEXITCODE -eq 0) } catch { } }
+  $cs = Test-Builder                            # the C# half of the engine: most app themes need only this
+  $csNote = 'Needs the Theme Mania app (ThemeManiaBuilder.exe)'
   function Proc($n) { [bool](Get-Process -Name $n -ErrorAction SilentlyContinue) }
   $rows = New-Object System.Collections.Generic.List[object]
   function Row($part, $label, $installed, $ready, $note) {
@@ -79,7 +82,8 @@ if ($Check) {
   Row 'Sounds' 'Sound scheme' $true $true ''
   $wtInst = [bool](Get-AppxPackage -Name Microsoft.WindowsTerminal -ErrorAction SilentlyContinue)
   $wtCfg = Test-Path "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
-  Row 'Terminal' 'Windows Terminal' $wtInst ($wtCfg -and $py) $(if (-not $wtInst) { 'Install Windows Terminal' } elseif (-not $wtCfg) { 'Open Windows Terminal once first' } elseif (-not $py) { 'Needs Python with Pillow' } else { '' })
+  $palette = $py -or (Test-Path (Join-Path $Build 'palette.json'))
+  Row 'Terminal' 'Windows Terminal' $wtInst ($wtCfg -and $cs -and $palette) $(if (-not $wtInst) { 'Install Windows Terminal' } elseif (-not $wtCfg) { 'Open Windows Terminal once first' } elseif (-not $cs) { $csNote } elseif (-not $palette) { 'Needs Python with Pillow' } else { '' })
   # the prompt line (Set-ThemePrompt) needs PowerShell to load its profile: say now where its execution policy blocks that
   $promptBlocked = @()
   if ($wtInst) { foreach ($x in @(@('Windows PowerShell', 'powershell.exe'), @('PowerShell 7', 'pwsh.exe'))) {
@@ -102,23 +106,23 @@ if ($Check) {
   function Prog($rel) { [bool](@($env:ProgramFiles, $pf86, $env:LOCALAPPDATA, "$env:LOCALAPPDATA\Programs") | Where-Object { $_ -and (Test-Path (Join-Path $_ $rel)) }) }
   $chrome = Prog 'Google\Chrome\Application\chrome.exe'
   $chromeBuilt = Test-Path (Join-Path $Build 'chrome_theme\manifest.json')
-  Row 'Chrome' 'Google Chrome' $chrome ($chromeBuilt -and $py) $(if (-not $chrome) { 'Install Google Chrome' } elseif (-not $chromeBuilt) { 'No Chrome theme built for this theme' } elseif (-not $py) { 'Needs Python' } else { 'Chrome only takes a theme by hand: you get the steps' })
+  Row 'Chrome' 'Google Chrome' $chrome ($chromeBuilt -and $cs) $(if (-not $chrome) { 'Install Google Chrome' } elseif (-not $chromeBuilt) { 'No Chrome theme built for this theme' } elseif (-not $cs) { $csNote } else { 'Chrome only takes a theme by hand: you get the steps' })
   $ff = (Prog 'Mozilla Firefox\firefox.exe') -or (Test-Path "$env:APPDATA\Mozilla\Firefox\profiles.ini")
   $ffProfile = (Test-Path "$env:APPDATA\Mozilla\Firefox\profiles.ini") -or [bool](Get-ChildItem "$env:LOCALAPPDATA\Packages\Mozilla.Firefox_*\LocalCache\Roaming\Mozilla\Firefox\profiles.ini" -ErrorAction SilentlyContinue)
   $ffBuilt = Test-Path (Join-Path $Build 'firefox\firefox.json')
-  Row 'Firefox' 'Mozilla Firefox' $ff ($ffProfile -and $ffBuilt -and $py) $(if (-not $ff) { 'Install Mozilla Firefox' } elseif (-not $ffProfile) { 'Open Firefox once first' } elseif (-not $ffBuilt) { 'No Firefox theme built for this theme' } elseif (-not $py) { 'Needs Python' } elseif (Proc 'firefox') { 'Shows after you restart Firefox' } else { '' })
+  Row 'Firefox' 'Mozilla Firefox' $ff ($ffProfile -and $ffBuilt -and $cs) $(if (-not $ff) { 'Install Mozilla Firefox' } elseif (-not $ffProfile) { 'Open Firefox once first' } elseif (-not $ffBuilt) { 'No Firefox theme built for this theme' } elseif (-not $cs) { $csNote } elseif (Proc 'firefox') { 'Shows after you restart Firefox' } else { '' })
   $vsc = (Prog 'Microsoft VS Code\Code.exe') -or (Prog 'Microsoft VS Code Insiders\Code - Insiders.exe') -or (Prog 'VSCodium\VSCodium.exe') -or (Test-Path "$env:USERPROFILE\.vscode") -or (Test-Path "$env:USERPROFILE\.vscode-insiders") -or (Test-Path "$env:USERPROFILE\.vscode-oss")
   $vscBuilt = Test-Path (Join-Path $Build 'vscode\vscode.json')
-  Row 'VSCode' 'Visual Studio Code' $vsc ($vscBuilt -and $py) $(if (-not $vsc) { 'Install Visual Studio Code' } elseif (-not $vscBuilt) { 'No VS Code theme built for this theme' } elseif (-not $py) { 'Needs Python' } else { '' })
+  Row 'VSCode' 'Visual Studio Code' $vsc ($vscBuilt -and $cs) $(if (-not $vsc) { 'Install Visual Studio Code' } elseif (-not $vscBuilt) { 'No VS Code theme built for this theme' } elseif (-not $cs) { $csNote } else { '' })
   $npp = (Prog 'Notepad++\notepad++.exe') -or (Test-Path "$env:APPDATA\Notepad++\config.xml")
   $nppBuilt = Test-Path (Join-Path $Build 'notepadpp\npp.json')
-  Row 'NotepadPP' 'Notepad++' $npp ($nppBuilt -and $py) $(if (-not $npp) { 'Install Notepad++' } elseif (-not $nppBuilt) { 'No Notepad++ theme built for this theme' } elseif (-not $py) { 'Needs Python' } elseif (Proc 'notepad++') { 'Notepad++ is open: close it yourself first, or the theme is only copied, not selected' } else { 'Colours only: your documents are not touched' })
+  Row 'NotepadPP' 'Notepad++' $npp ($nppBuilt -and $cs) $(if (-not $npp) { 'Install Notepad++' } elseif (-not $nppBuilt) { 'No Notepad++ theme built for this theme' } elseif (-not $cs) { $csNote } elseif (Proc 'notepad++') { 'Notepad++ is open: close it yourself first, or the theme is only copied, not selected' } else { 'Colours only: your documents are not touched' })
   $lsBuilt = Test-Path (Join-Path $Build 'lockscreen\lockscreen.json')
-  Row 'LockScreen' 'Lock screen picture' $true ($lsBuilt -and $py) $(if (-not $lsBuilt) { 'No lock screen picture built for this theme (its backdrop is not made yet)' } elseif (-not $py) { 'Needs Python' } else { 'Takes the place of Windows Spotlight on the lock screen' })
+  Row 'LockScreen' 'Lock screen picture' $true ($lsBuilt -and $cs) $(if (-not $lsBuilt) { 'No lock screen picture built for this theme (its backdrop is not made yet)' } elseif (-not $cs) { $csNote } else { 'Takes the place of Windows Spotlight on the lock screen' })
   $scrBuilt = Test-Path (Join-Path $Build 'screensaver\screensaver.json')
   $scrDir = Join-Path $Lib 'shared\screensaver'
-  $scrProgram = (Test-Path (Join-Path $scrDir 'ThemeMania.scr')) -or ((Test-Path (Join-Path $scrDir 'ThemeMania.cs')) -and [bool](@('Framework64', 'Framework') | Where-Object { Test-Path "$env:WINDIR\Microsoft.NET\$_\v4.0.30319\csc.exe" }))
-  Row 'Screensaver' 'Screensaver (backdrop video)' $true ($scrBuilt -and $scrProgram -and $py) $(if (-not $scrBuilt) { 'No screensaver built for this theme' } elseif (-not $scrProgram) { 'The screensaver program is missing' } elseif (-not $py) { 'Needs Python' } else { 'Plays the backdrop video without sound; a wait you have set is kept' })
+  $scrProgram = (Test-Path (Join-Path $scrDir 'ThemeMania.scr')) -or ($py -and (Test-Path (Join-Path $scrDir 'ThemeMania.cs')) -and [bool](@('Framework64', 'Framework') | Where-Object { Test-Path "$env:WINDIR\Microsoft.NET\$_\v4.0.30319\csc.exe" }))
+  Row 'Screensaver' 'Screensaver (backdrop video)' $true ($scrBuilt -and $scrProgram -and $cs) $(if (-not $scrBuilt) { 'No screensaver built for this theme' } elseif (-not $scrProgram) { 'The screensaver program is missing' } elseif (-not $cs) { $csNote } else { 'Plays the backdrop video without sound; a wait you have set is kept' })
   [pscustomobject]@{ theme = $slug; name = $ThemeName; parts = $rows } | ConvertTo-Json -Depth 4
   return
 }
@@ -161,6 +165,25 @@ function Result($part, $status, $note) {
 function Py {                                     # the installer app sets THEME_PYTHON to its own runner (no Python needed)
   if ($env:THEME_PYTHON) { & $env:THEME_PYTHON --run-script @args } else { & python -I @args }
   if ($LASTEXITCODE -ne 0) { throw "python $($args -join ' ') failed (exit $LASTEXITCODE)" }
+}
+function Cs {                                     # the C# half of the engine (engine\Builder.ps1)
+  $exe = Get-Builder
+  & $exe @args
+  if ($LASTEXITCODE -ne 0) { throw "ThemeManiaBuilder $($args -join ' ') failed (exit $LASTEXITCODE)" }
+}
+function Installer($part, [string[]]$more) {      # one part put in place by the C# half: says what it does, gives its RESULT line
+  $a = @('install', $part, '--library', $Lib, '--theme', $slug) + @($more)
+  if ($DryRun) { $a += '--dry-run' }
+  $r = $null
+  foreach ($line in @(Cs @a)) {
+    if ("$line" -like 'RESULT *') { $r = "$line".Substring(7) | ConvertFrom-Json }
+    elseif ("$line" -like '*`[dry run`]*') { Say $line 'DarkCyan' }
+    else { Say $line }
+  }
+  if (-not $r) { throw "ThemeManiaBuilder gave no result for $part" }
+  foreach ($m in @($r.manual)) { if ($m) { $Manual.Add($m) } }
+  foreach ($m in @($r.notes)) { if ($m) { $Notes.Add($m) } }
+  return $r
 }
 function Want($part) { -not $Only -or ($Only -contains $part) }
 function Running($names) { @(Get-Process -Name $names -ErrorAction SilentlyContinue) }
@@ -226,7 +249,7 @@ $havePython = $false
 if ($env:THEME_PYTHON) { $havePython = $true; Say "Python: the installer's built-in runner" }
 else { try { $v = & python -I -c "import PIL, sys; print(sys.version.split()[0], PIL.__version__)" 2>$null; if ($LASTEXITCODE -eq 0) { $havePython = $true; Say "Python $v (with Pillow)" } } catch { } }
 if (-not $havePython) {
-  Say 'Python 3 with Pillow not found. The Terminal and Steam parts and the theme of the Mania suite need it:' 'Yellow'
+  Say 'Python 3 with Pillow not found. The Steam part and the theme of the Mania suite need it:' 'Yellow'
   Say '    winget install Python.Python.3.12   then   python -m pip install pillow numpy' 'Yellow'
 }
 foreach ($p in "$ThemeName.wba", "$ThemeName.CursorFX", 'icons\out\system', 'edge_theme') {   # backdrop, sounds, startup video: checked by their parts (the packaged installer downloads them)
@@ -501,12 +524,13 @@ Part 'Terminal' {
   $promptNote = Set-ThemePrompt
   $wt ="$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
   if (-not (Test-Path $wt)) { Result 'Terminal' 'skipped' "open Windows Terminal once first so it creates its settings; $promptNote"; return }
-  if (-not $havePython) { Result 'Terminal' 'skipped' "needs Python + Pillow; $promptNote"; return }
+  if (-not $havePython -and -not (Test-Path (Join-Path $Build 'palette.json'))) { Result 'Terminal' 'skipped' "needs Python + Pillow; $promptNote"; return }
   $out = Join-Path $Build 'wt\settings.json'
   Backup $wt
   Act "add the $ThemeName colour scheme and theme to Windows Terminal (keeps your profiles)" {
     New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
-    Py (Join-Path $Engine 'wt_theme.py') $wt $out
+    if ($havePython -and (Test-PaletteOld)) { Py (Join-Path $Engine 'theme.py') palette | Out-Null }
+    Cs terminal $Build $wt $out | Out-Null
     Copy-Item $out $wt -Force
   }
   Result 'Terminal' 'done' "$ThemeName scheme + theme set as default; $promptNote"
@@ -625,28 +649,18 @@ Part 'Opus' {
   }
 }
 # ---------- Chrome, Firefox, VS Code, Notepad++ ----------
-# The work is done by engine\app_install.py (so it can be tested against made-up folders). It never closes a
-# program: it is told which ones are open and works round them. Every file it changes is first copied to
+# The work is done by ThemeManiaBuilder.exe (app\ThemeMania.Builder\Setup, tested against made-up folders). It never
+# closes a program: it is told which ones are open and works round them. Every file it changes is first copied to
 # backups\app_themes_<date-time>\ .
 $AppBackupDir = Join-Path $Lib "backups\app_themes_$Stamp"
 function AppTheme($part, $app, $processes) {
-  if (-not $havePython) { Result $part 'skipped' 'needs Python'; return }
   $open = @(Running $processes | ForEach-Object { $_.ProcessName } | Select-Object -Unique)
-  $a = @((Join-Path $Engine 'app_install.py'), $app, '--theme', $slug, '--backup', $AppBackupDir)
-  if ($DryRun) { $a += '--dry-run' }
-  if ($open) { $a += @('--running', ($open -join ',')) }
-  $r = $null
-  foreach ($line in @(Py @a)) {
-    if ("$line" -like 'RESULT *') { $r = "$line".Substring(7) | ConvertFrom-Json }
-    elseif ("$line" -like '*`[dry run`]*') { Say $line 'DarkCyan' }
-    else { Say $line }
-  }
-  if (-not $r) { throw 'app_install.py gave no result' }
+  $more = @('--backup', $AppBackupDir)
+  if ($open) { $more += @('--running', ($open -join ',')) }
+  $r = Installer $app $more
   $note = $r.note
   if (Test-Path $AppBackupDir) { $note += " (changed files were copied first to backups\app_themes_$Stamp)" }
   Result $part $r.status $note
-  foreach ($m in @($r.manual)) { if ($m) { $Manual.Add($m) } }
-  foreach ($m in @($r.notes)) { if ($m) { $Notes.Add($m) } }
 }
 Part 'Chrome' {
   # Google Chrome 137 and later ignores --load-extension, so unlike Edge the theme cannot be loaded for you: the part
@@ -669,32 +683,17 @@ Part 'NotepadPP' {
   AppTheme 'NotepadPP' 'notepadpp' @('notepad++')
 }
 # ---------- lock screen picture, screensaver ----------
-# The choices and the screensaver's registry values are made by engine\win_install.py (so they can be tested against
-# a stand-in for Windows). The lock screen picture itself is set by engine\set_lockscreen.ps1 with Windows' own call.
-function WinInstall($sub, [string[]]$more) {
-  $a = @((Join-Path $Engine 'win_install.py'), $sub, '--theme', $slug, '--backup', $BackupDir) + @($more)
-  if ($DryRun) { $a += '--dry-run' }
-  $r = $null
-  foreach ($line in @(Py @a)) {
-    if ("$line" -like 'RESULT *') { $r = "$line".Substring(7) | ConvertFrom-Json }
-    elseif ("$line" -like '*`[dry run`]*') { Say $line 'DarkCyan' }
-    else { Say $line }
-  }
-  if (-not $r) { throw 'win_install.py gave no result' }
-  foreach ($m in @($r.manual)) { if ($m) { $Manual.Add($m) } }
-  foreach ($m in @($r.notes)) { if ($m) { $Notes.Add($m) } }
-  return $r
-}
+# The choices and the screensaver's registry values are made by ThemeManiaBuilder.exe too. The lock screen picture itself
+# is set by engine\set_lockscreen.ps1 with Windows' own call.
 Part 'LockScreen' {
   # The picture is build\<theme>\lockscreen\lockscreen_<size>.jpg. It is set for you only, with no administrator
   # rights, through Windows.System.UserProfile.LockScreen; the picture showing before is saved to the backup folder
   # first. The sign-in screen switch is reported, never changed.
-  if (-not $havePython) { Result 'LockScreen' 'skipped' 'needs Python'; return }
   $setLock = Join-Path $Engine 'set_lockscreen.ps1'
   $reportFile = Join-Path $env:TEMP "thememania_lockscreen_$PID.json"
   try {
     (& $setLock -Report) | Set-Content $reportFile -Encoding UTF8     # reads only, so also done in a dry run
-    $r = WinInstall 'lockscreen' @('--report', $reportFile)
+    $r = Installer 'lockscreen' @('--backup', $BackupDir, '--report', $reportFile)
   } finally { Remove-Item $reportFile -Force -ErrorAction SilentlyContinue }
   if ($r.status -ne 'apply') { Result 'LockScreen' $r.status $r.note; return }
   if ($DryRun) {
@@ -717,8 +716,11 @@ Part 'Screensaver' {
   # One program for every theme: ThemeMania.scr is copied to %LOCALAPPDATA%\ThemeMania\Screensaver with a
   # screensaver.ini naming the theme's backdrop video, and Windows is pointed at it (Control Panel\Desktop
   # SCRNSAVE.EXE). The wait is only set when there is none. The screensaver set before is noted for undo.
-  if (-not $havePython) { Result 'Screensaver' 'skipped' 'needs Python'; return }
-  $r = WinInstall 'screensaver' @('--monitors', $Monitors)
+  if ($havePython -and -not $DryRun -and -not (Test-Path (Join-Path $Lib 'shared\screensaver\ThemeMania.scr'))) {
+    try { Act "make ThemeMania.scr from its source with Windows' own C# compiler" { Py (Join-Path $Engine 'screensaver.py') compile | Select-Object -Last 1 | Out-Host } }
+    catch { Say "    $($_.Exception.Message)" 'Yellow' }          # the part then says that the program is missing
+  }
+  $r = Installer 'screensaver' @('--backup', $BackupDir, '--monitors', $Monitors)
   Result 'Screensaver' $r.status $r.note
 }
 if (-not (Want 'Fences') -and $T.fences) { $Notes.Add("Fences (not part of this run - the Fences part sets these itself): $($T.fences)") }

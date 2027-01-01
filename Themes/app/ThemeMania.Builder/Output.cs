@@ -33,14 +33,22 @@ public static class Output
     /// Everything beyond ASCII is written as \uXXXX: Windows PowerShell, which reads these files, takes a file without a mark
     /// for the PC's own code page.
     /// </summary>
-    public static void Json(string path, JsonNode node)
+    public static void Json(string path, JsonNode node, int indent = 2)
     {
         var text = new StringBuilder();
-        Write(text, node, "\n");
+        Write(text, node, "\n", new string(' ', indent));
         Text(path, text.ToString());
     }
 
-    private static void Write(StringBuilder text, JsonNode? node, string line)
+    /// <summary>A string as JSON writes it.</summary>
+    public static string Quoted(string value)
+    {
+        var text = new StringBuilder();
+        Quote(text, value);
+        return text.ToString();
+    }
+
+    private static void Write(StringBuilder text, JsonNode? node, string line, string indent)
     {
         void Items<T>(char open, char close, IEnumerable<T> items, Action<T> write)
         {
@@ -48,7 +56,7 @@ public static class Output
             text.Append(open);
             foreach (var item in items)
             {
-                text.Append(any ? "," : "").Append(line).Append("  ");
+                text.Append(any ? "," : "").Append(line).Append(indent);
                 write(item);
                 any = true;
             }
@@ -61,10 +69,10 @@ public static class Output
                 {
                     Quote(text, entry.Key);
                     text.Append(": ");
-                    Write(text, entry.Value, line + "  ");
+                    Write(text, entry.Value, line + indent, indent);
                 });
                 break;
-            case JsonArray a: Items('[', ']', a, item => Write(text, item, line + "  ")); break;
+            case JsonArray a: Items('[', ']', a, item => Write(text, item, line + indent, indent)); break;
             case JsonValue v when v.GetValueKind() == JsonValueKind.String: Quote(text, v.GetValue<string>()); break;
             default: text.Append(node?.ToJsonString() ?? "null"); break;
         }

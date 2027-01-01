@@ -48,6 +48,7 @@ public sealed class Palette
     // accents
     public Rgb Green => Colour("GREEN");
     public Rgb GreenHi => Colour("GREEN_HI");
+    public Rgb Red => Colour("RED");
     public Rgb GradEnd => Colour("GRAD_END");
     public Rgb GradEndHi => Colour("GRAD_END_HI");
     public Rgb RedHi => Colour("RED_HI");
@@ -70,4 +71,8 @@ public sealed class Palette
         from entry in Value("WT_SCHEME").AsObject()
         where entry.Value is JsonValue v && v.TryGetValue(out string? text) && text.StartsWith('#')
         select (entry.Key, Rgb.Parse(entry.Value.GetValue<string>()));
+
+    /// <summary>One Windows Terminal colour as theme.py writes it; <paramref name="otherwise"/> when the theme leaves it out.</summary>
+    public string TerminalText(string name, Rgb? otherwise = null) =>
+        Value("WT_SCHEME")[name]?.GetValue<string>() ?? otherwise?.Hex() ?? throw new InvalidDataException($"the theme's WT_SCHEME has no {name}");
 }

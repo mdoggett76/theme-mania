@@ -1,6 +1,6 @@
 <#
   Lock screen picture: report how it is set, set it, or put the previous one back. Used by the LockScreen part of
-  Setup-Theme.ps1 (the choice of picture and the wording are made by engine\win_install.py).
+  Setup-Theme.ps1 (the choice of picture and the wording are made by ThemeManiaBuilder.exe).
 
       .\set_lockscreen.ps1 -Report                          what is set now, as JSON (changes nothing)
       .\set_lockscreen.ps1 -Image <jpg> -BackupDir <dir>    save the current picture to <dir>, then set <jpg>
