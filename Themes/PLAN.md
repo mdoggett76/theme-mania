@@ -489,3 +489,5 @@ with them. A user theme made before part 5 has its video made once more at its n
 `backdrop.py` and `sounds.py` are no longer read.
 
 Each part replaces its Python in the same change, so nothing is kept twice.
+
+Version 3.1.0 (1 Jan 2027) is the first release with all five parts.
