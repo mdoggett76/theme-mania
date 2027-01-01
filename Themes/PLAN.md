@@ -341,7 +341,7 @@ doesn't override. Possible later: test with a shield button in a test window, or
 - Builders: `engine\chrome_theme.py`, `firefox_theme.py`, `vscode_theme.py`, `npp_theme.py` (colours shared through
   `engine\app_colors.py`). Build steps `chrome`, `firefox`, `vscode`, `notepadpp`; outputs in `build\<theme>\chrome_theme`,
   `firefox`, `vscode`, `notepadpp`. Built for all fifteen themes; the theme creator builds them for user themes too.
-- Setup parts `Chrome`, `Firefox`, `VSCode`, `NotepadPP`; the work is in `engine\app_install.py`
+- Setup parts `Chrome`, `Firefox`, `VSCode`, `NotepadPP`; the work is in `app\ThemeMania.Builder\Setup` (`engine\app_install.py` up to 3.0.1)
   (tests: `python -I engine/test_app_install.py`, against made-up folders).
 - Chrome is by hand only (Chrome 137+ ignores `--load-extension`). Firefox uses userChrome.css + user.js, because
   release Firefox refuses unsigned themes. Notepad++'s `config.xml` is only changed while Notepad++ is closed.
@@ -364,7 +364,7 @@ doesn't override. Possible later: test with a shield button in a test window, or
   Player component and reads what to play from `screensaver.ini` beside itself. Test it only with `/w` (small
   windows for a few seconds); never start a `.scr` by double-click or `Start-Process`, which runs it full screen.
 - Setup parts `LockScreen` and `Screensaver`, and the option `-Monitors all|primary` (DeskScapes and Screensaver).
-  The choices and the screensaver's registry values are in `engine\win_install.py` (tests:
+  The choices and the screensaver's registry values are in `app\ThemeMania.Builder\Setup` (`engine\win_install.py` up to 3.0.1; tests:
   `python -I engine/test_win_install.py`, against a stand-in for Windows kept in a file). The lock screen picture is
   set by `engine\set_lockscreen.ps1` (WinRT `LockScreen.SetImageFileAsync`, per user, no administrator rights).
 - Pictures and logs: `build\_v2\win_parts\`.
@@ -471,10 +471,10 @@ theme's colours: the info step writes them to `build\<theme>\palette.json`, whic
 | Part | What moves | Status |
 |---|---|---|
 | 1 | Firefox, VS Code and Notepad++ themes, and the colour sums they share | Done 1 Jan 2027: every file the same as from Python, for all 15 themes and 60 made-up user themes |
-| 2 | The other parts without pictures: the catalogue, Windows Terminal, Steam, and putting the browser and editor themes in place (`app_install.py`) | Next |
-| 3 | The first parts with pictures: Edge, Chrome, Directory Opus, lock screen, screensaver | |
+| 2 | Windows Terminal, and putting in place the browser and editor themes, the lock screen picture and the screensaver | Done 1 Jan 2027: same results as the Python in 148 made-up set-ups, and the same Terminal settings for all 15 themes |
+| 3 | The first parts with pictures: Steam, Edge, Chrome, Directory Opus, lock screen, screensaver | |
 | 4 | Artwork, window skin, cursor and icons | |
-| 5 | The theme creator, moving backdrops made from a picture, and previews | |
+| 5 | The theme definitions and the catalogue made from them, the theme creator, moving backdrops made from a picture, and previews | |
 
 Blender backdrops and sound scripts stay Python, so the package keeps its Python helper. From part 3 on, pictures are
 drawn by another library and will not be the same to the last byte: they are compared by how far their pixels differ.

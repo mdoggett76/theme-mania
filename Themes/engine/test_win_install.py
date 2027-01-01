@@ -1,7 +1,8 @@
-"""Tests for engine/win_install.py (the LockScreen and Screensaver parts) and the builders behind them.
+"""Tests for the LockScreen and Screensaver parts (app/ThemeMania.Builder/Setup/DesktopParts.cs) and the builders behind them.
 Nothing real is touched: Windows' registry values and screen size are a JSON file in a temporary folder
 (THEME_WIN_STATE), and the theme build, the screensaver's folder and its program are made-up files there too.
 
+    dotnet build app/ThemeMania.Builder
     python -I engine/test_win_install.py
 """
 import json
@@ -12,8 +13,10 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+LIB = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import win_install as W  # noqa: E402
+BUILDER = os.environ.get("THEME_BUILDER") or os.path.join(LIB, "app", "ThemeMania.Builder", "bin", "Debug", "net10.0",
+                                                          "ThemeManiaBuilder" + (".exe" if os.name == "nt" else ""))
 
 
 class Base(unittest.TestCase):
@@ -60,8 +63,10 @@ class Base(unittest.TestCase):
                 name="Testy", slug="testy", video="backdrop/Testy Backdrop.mp4", picture=pic, background="0A141E")))
 
     def run_part(self, part, *more, dry=False):
-        cmd = [sys.executable, "-I", os.path.join(HERE, "win_install.py"), part, "--theme", "testy", "--backup", self.backup]
-        cmd += list(more) + (["--dry-run"] if dry else [])
+        more = list(more)
+        verb = "restore" if "--restore" in more else "install"
+        cmd = [BUILDER, verb, part, "--library", LIB, "--theme", "testy", "--backup", self.backup]
+        cmd += [x for x in more if x != "--restore"] + (["--dry-run"] if dry else [])
         res = subprocess.run(cmd, capture_output=True, text=True, env=self.env)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         line = [x for x in res.stdout.splitlines() if x.startswith("RESULT ")]
@@ -300,27 +305,6 @@ class Screensaver(Base):
         kept = [f for f in os.listdir(self.backup) if f.endswith("ThemeMania.scr")]
         self.assertEqual(len(kept), 1)
         self.assertEqual(open(os.path.join(self.backup, kept[0])).read(), "MZ program v1")
-
-
-class Helpers(unittest.TestCase):
-    def test_is_ours(self):
-        self.assertTrue(W.is_ours(r"C:\Users\me\AppData\Local\ThemeMania\Screensaver\ThemeMania.scr"))
-        self.assertTrue(W.is_ours(r"C:\Users\ME\APPDAT~1\Local\THEMEM~1\SCREEN~1\THEMEM~1.SCR"))
-        self.assertFalse(W.is_ours(r"C:\Windows\system32\Mystify.scr"))
-        self.assertFalse(W.is_ours(None))
-        self.assertFalse(W.is_ours(""))
-
-    def test_pick_picture(self):
-        files = [dict(file="b", width=3840, height=2160), dict(file="a", width=2560, height=1440)]
-        self.assertEqual(W.pick_picture(files, (2560, 1440))["file"], "a")
-        self.assertEqual(W.pick_picture(files, (2561, 1440))["file"], "b")
-        self.assertEqual(W.pick_picture(files, (7680, 4320))["file"], "b")
-        self.assertIsNone(W.pick_picture([], (1, 1)))
-
-    def test_minutes(self):
-        self.assertEqual(W.minutes(600), "10 minutes")
-        self.assertEqual(W.minutes(60), "1 minute")
-        self.assertEqual(W.minutes(90), "1.5 minutes")
 
 
 class Builders(unittest.TestCase):

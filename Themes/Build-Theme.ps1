@@ -28,6 +28,7 @@ if (-not (Test-Path (Join-Path $Lib "themes\$slug\theme.py"))) {
 if ($Only) { $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ }) }
 $env:THEME = $slug
 $out = Join-Path $Lib "build\$slug"
+. (Join-Path $Lib 'engine\Builder.ps1')
 
 function Script($name) {                       # the theme's own design module wins over the engine's
   $own = Join-Path $Lib "themes\$slug\$name"
@@ -50,25 +51,12 @@ function Show($lines) {                         # the last 2 lines, plus any WAR
   $tail | Out-Host
 }
 function Py { Show @(RunPy @args) }
-function Builder {                              # the C# builder: the Theme Mania app sets THEME_BUILDER to its own copy
-  if ($env:THEME_BUILDER) { return $env:THEME_BUILDER }
-  $project = Join-Path $Lib 'app\ThemeMania.Builder'
-  if (-not (Test-Path $project)) { throw 'This step needs ThemeManiaBuilder.exe. Set THEME_BUILDER to its path: it is beside ThemeMania.exe.' }
-  if (-not $script:builderMade) {
-    $made = @(& dotnet build $project -c Release -v quiet -nologo)
-    if ($LASTEXITCODE) { $made | Out-Host; throw 'The C# builder could not be compiled (it needs the .NET 10 SDK).' }
-    $script:builderMade = $true
-  }
-  return (Join-Path $project 'bin\Release\net10.0\ThemeManiaBuilder.exe')
-}
 function Cs($step) {                            # a step that is C#. It reads palette.json, which the info step writes
-  $palette = Join-Path $out 'palette.json'
-  $from = @((Join-Path $Lib "themes\$slug\theme.py"), (Join-Path $Lib 'engine\theme.py'), (Join-Path $Lib 'engine\palette.py'))
-  if (-not (Test-Path $palette) -or ($from | Where-Object { (Get-Item $_).LastWriteTime -gt (Get-Item $palette).LastWriteTime })) {
-    Py (Join-Path $Lib 'engine\theme.py')
+  if (Test-PaletteOld) {
+    Py (Join-Path $Lib 'engine\theme.py') palette
     if ($LASTEXITCODE) { return }
   }
-  $exe = Builder
+  $exe = Get-Builder
   Show @(& $exe $step $out)
 }
 
