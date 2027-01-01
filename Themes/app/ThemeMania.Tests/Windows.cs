@@ -42,6 +42,58 @@ public class Windows(Screens screens) : IDisposable
     });
 
     [Fact]
+    public Task The_screensaver_delay_waits_for_the_screensaver_and_then_changes_at_once() => screens.Run(async () =>
+    {
+        _pc.Delay = new(false, 5, false, false);                               // another screensaver has five minutes
+        var window = await Main();
+        var (box, never, note) = (Find<TextBox>(window, "DelayBox"), Find<CheckBox>(window, "NeverCheck"), Find<TextBlock>(window, "DelayNote"));
+        Assert.Equal(("5", false, false), (box.Text, never.IsChecked, note.IsVisible));
+        void Enter(string text)
+        {
+            box.Text = text;
+            box.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter });
+        }
+        Press(window, "ApplyButton");
+        await Until(() => window.Applying == null && window.OwnedWindows.Count > 0);
+        Assert.Null(_pc.Delays.Single());                                      // nothing chosen: what Windows has is kept
+        window.OwnedWindows[0].Close();
+
+        Enter("15");
+        Assert.Equal(15, _library.Settings.ScreensaverDelay);
+        Assert.Equal(5, _pc.Delay.Minutes);                                    // not ours: left alone
+        Assert.Contains("when you apply", note.Text);
+        foreach (var wrong in new[] { "", "0", "abc", "-3", "1.5" })
+        {
+            Enter(wrong);
+            Assert.Equal("15", box.Text);
+            Assert.Contains("whole number", note.Text);
+        }
+        box.Text = "20";                                                       // typed, and Apply pressed straight away
+        Press(window, "ApplyButton");
+        await Until(() => window.Applying == null && window.OwnedWindows.Count > 0);
+        Assert.Equal(20, _pc.Delays.Last());
+        window.OwnedWindows[0].Close();
+
+        _pc.Delay = new(true, 20, false, false);                               // now it is ours
+        Tick(never);
+        Assert.True(_pc.Delay.Never);
+        Assert.Equal((0, false, false), (_library.Settings.ScreensaverDelay, box.IsEnabled, note.IsVisible));
+        await Draw(window, "main-never");
+        Tick(never, false);
+        Assert.Equal((20, false, true), (_pc.Delay.Minutes, _pc.Delay.Never, box.IsEnabled));
+        Enter("45");
+        Assert.Equal(45, _pc.Delay.Minutes);
+        await Draw(window, "main-delay");
+        _pc.Delay = _pc.Delay with { Minutes = 7 };                            // changed in Windows' own settings
+        await window.Refresh();
+        Assert.Equal("7", box.Text);
+        _pc.Delay = _pc.Delay with { Fixed = true };
+        await window.Refresh();
+        Assert.Equal((false, false), (box.IsEnabled, never.IsEnabled));
+        window.Leave();
+    });
+
+    [Fact]
     public Task Apply_downloads_applies_and_shows_the_result() => screens.Run(async () =>
     {
         _engine.Answers["download"] = (_, happened, _) =>

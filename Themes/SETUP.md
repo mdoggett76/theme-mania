@@ -86,8 +86,10 @@ What it does:
 - **Screensaver:** makes "ThemeMania" the Windows screensaver. It plays the theme's backdrop video, without sound,
   and closes on any key, click or mouse movement. One small program serves every theme: `ThemeMania.scr` is copied to
   `%LOCALAPPDATA%\ThemeMania\Screensaver`, with a `screensaver.ini` beside it that names the theme's video, and
-  Windows is pointed at it (`HKCU\Control Panel\Desktop`, value `SCRNSAVE.EXE`). The wait you have set is kept; only
-  when none is set does it become 10 minutes. The screensaver that was set before is noted in `previous.json` beside
+  Windows is pointed at it (`HKCU\Control Panel\Desktop`, value `SCRNSAVE.EXE`). The time before it
+  starts is set at the bottom of Theme Mania's main window, in minutes, or **Never**; by hand, add
+  `-ScreensaverDelay 20` or `-ScreensaverDelay never`. Until you choose, the wait Windows has is kept, and it becomes
+  10 minutes when there is none. The screensaver that was set before is noted in `previous.json` beside
   the program and in the setup backup folder. Until the theme's backdrop video is on the PC, the screensaver shows
   the theme's picture instead. Windows turns the screen off after its own time (Settings > System > Power): if that
   is shorter than the screensaver's wait, you never see the screensaver.
@@ -156,7 +158,7 @@ Optional, by hand:
   Browse photos, and choose `build\<theme>\lockscreen\lockscreen_2560x1440.jpg`. Only needed when the setup says
   Windows would not take the picture, or when Spotlight is still showing afterwards.
 - **Screensaver, by hand:** Settings > Personalisation > Lock screen > Screen saver shows "ThemeMania" as the chosen
-  one once the setup has run; set the wait there. DeskScapes also ships a screensaver of its own (`Deskscapes.scr` in its program
+  one once the setup has run; the wait can be set there or in Theme Mania, which shows what Windows has. DeskScapes also ships a screensaver of its own (`Deskscapes.scr` in its program
   folder, turned on from DeskScapes' own window), which the setup does not use.
 
 If an app didn't switch, select the theme in it by hand. The script's summary lists how.

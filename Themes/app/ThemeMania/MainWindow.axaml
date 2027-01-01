@@ -77,6 +77,14 @@
                 <CheckBox x:Name="LightsCheck" DockPanel.Dock="Left" VerticalAlignment="Top" Content="Match device lighting to the theme" Click="Lights_Click"/>
                 <TextBlock x:Name="LightsStatus" Classes="hint" Margin="14,1,0,0"/>
             </DockPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,4" Background="Transparent"
+                        ToolTip.Tip="How long the PC is left alone before the Theme Mania screensaver starts. If Windows turns the screen off sooner, you won't see it.">
+                <TextBlock VerticalAlignment="Center" Text="Start the screensaver after"/>
+                <TextBox x:Name="DelayBox" Width="52" MaxLength="4" TextAlignment="Right" LostFocus="Delay_LostFocus" KeyDown="Delay_KeyDown" AutomationProperties.Name="Minutes before the screensaver starts"/>
+                <TextBlock VerticalAlignment="Center" Text="minutes"/>
+                <CheckBox x:Name="NeverCheck" Content="Never" Margin="10,0,0,0" Click="Never_Click" AutomationProperties.Name="Never start the screensaver"/>
+                <TextBlock x:Name="DelayNote" Classes="hint" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
             <DockPanel>
                 <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Classes="hint" VerticalAlignment="Center"/>
                 <StackPanel Orientation="Horizontal" Spacing="24">

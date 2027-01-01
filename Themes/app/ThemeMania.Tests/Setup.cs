@@ -77,6 +77,34 @@ public class Setup
         Assert.Equal(["10 minutes", "1 minute", "1.5 minutes"], new[] { 600, 60, 90 }.Select(DesktopParts.Minutes));
 
     [Fact]
+    public void The_screensaver_delay_is_changed_by_itself()
+    {
+        string folder = Directory.CreateTempSubdirectory("tm_delay_").FullName;
+        try
+        {
+            var windows = new FileDesktop(Path.Combine(folder, "windows.json"));
+            Assert.Equal(new ScreensaverDelay(false, null, false, false), DesktopParts.Delay(windows));
+            windows.Set("SCRNSAVE.EXE", @"C:\x\ThemeMania.scr");
+            DesktopParts.SetDelay(windows, 25);
+            Assert.Equal("1500", windows.Get("ScreenSaveTimeOut"));
+            Assert.Equal(new ScreensaverDelay(true, 25, false, false), DesktopParts.Delay(windows));
+            DesktopParts.SetDelay(windows, 0);
+            Assert.Equal(new ScreensaverDelay(true, 25, true, false), DesktopParts.Delay(windows));
+            DesktopParts.SetDelay(windows, 3);
+            Assert.Equal(new ScreensaverDelay(true, 3, false, false), DesktopParts.Delay(windows));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("Screensaver", 0, "-ScreensaverDelay never")]
+    [InlineData("Screensaver", 30, "-ScreensaverDelay 30")]
+    [InlineData("Screensaver", null, "")]
+    [InlineData("Steam", 30, "")]
+    public void The_screensaver_delay_goes_to_the_setup(string part, int? minutes, string expected) =>
+        Assert.Equal($"-Theme aqua -NoElevate -Only {part} {expected}".Trim(), string.Join(' ', Pc.ApplyArguments("aqua", [part], false, minutes, false)));
+
+    [Fact]
     public void Windows_terminal_gets_the_theme_and_keeps_the_rest()
     {
         string folder = Directory.CreateTempSubdirectory("tm_terminal_").FullName;
@@ -102,6 +130,7 @@ public class Setup
     [InlineData("install", "firefox")]                                                            // where from and where to are needed
     [InlineData("install", "steam", "--library", "x", "--theme", "aqua", "--backup", "x")]        // still Python
     [InlineData("install", "chrome", "--library", "x", "--theme", "aqua", "--backup")]
+    [InlineData("install", "screensaver", "--library", "x", "--theme", "aqua", "--backup", "x", "--delay", "0")]
     [InlineData("restore", "lockscreen")]
     public void What_it_cannot_do_is_refused(params string[] args) => Assert.Equal(2, Builder.Program.Run(args, _ => { }));
 }

@@ -17,6 +17,9 @@ public sealed record InstallOptions(string Library, string Theme, string Backup,
 
     /// <summary>Screensaver: the video on the main screen only.</summary>
     public bool PrimaryMonitor { get; init; }
+
+    /// <summary>Screensaver: the minutes before it starts, 0 for never; null keeps what Windows has.</summary>
+    public int? Delay { get; init; }
 }
 
 /// <summary>How a part went. Written as the last line: RESULT {"status", "note", "manual", "notes"}.</summary>

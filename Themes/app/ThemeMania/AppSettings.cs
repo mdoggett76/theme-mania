@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using ThemeMania.Builder;
+using ThemeMania.Builder.Setup;
 
 namespace ThemeMania;
 
@@ -44,6 +45,13 @@ public sealed class AppSettings
 
     /// <summary>The animated backdrop and the screensaver's video go on the main screen only.</summary>
     public bool MainScreenOnly { get => Text("monitors") == "primary"; set => Set("monitors", value ? "primary" : null); }
+
+    /// <summary>The minutes before the screensaver starts, 0 for never; null until it is chosen here.</summary>
+    public int? ScreensaverDelay
+    {
+        get => Get("screensaver_delay") is JsonValue v && v.TryGetValue(out int minutes) && minutes is >= 0 and <= DesktopParts.LongestDelay ? minutes : null;
+        set => Set("screensaver_delay", value);
+    }
 
     /// <summary>The theme last applied from this app.</summary>
     public string CurrentTheme { get => Text("current_theme"); set => Set("current_theme", value.Length > 0 ? value : null); }

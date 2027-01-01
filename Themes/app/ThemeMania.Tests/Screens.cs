@@ -1,4 +1,5 @@
 using ThemeMania.Builder.Library;
+using ThemeMania.Builder.Setup;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia;
@@ -209,14 +210,17 @@ public sealed class FakePc() : Pc("")
     public bool Busy, Admin = true, Autostarts;
     public int Screens = 1;
     public List<(string Slug, string Parts, bool MainOnly, bool Close)> Applied { get; } = [];
+    public List<int?> Delays { get; } = [];
+    public ScreensaverDelay Delay = new(false, null, false, false);
     public List<string> Pages { get; } = [];
     public FakeTray? Tray;
     public TaskCompletionSource? Hold;
 
     public override Task<IReadOnlyList<PartRow>> Check(string slug) => Task.FromResult(Rows);
 
-    public override async Task<int> Apply(string slug, IReadOnlyList<string> parts, bool mainScreenOnly, bool closeApps, Action<string> line)
+    public override async Task<int> Apply(string slug, IReadOnlyList<string> parts, bool mainScreenOnly, int? screensaverDelay, bool closeApps, Action<string> line)
     {
+        Delays.Add(screensaverDelay);
         Applied.Add((slug, string.Join(',', parts), mainScreenOnly, closeApps));
         foreach (var text in Printed.Split('\n')) line(text);
         if (Hold != null) await Hold.Task;
@@ -226,6 +230,8 @@ public sealed class FakePc() : Pc("")
     public override IReadOnlyList<string> OpenPrograms(IReadOnlyCollection<string> parts) => Open;
     public override bool ScreenIsBusy => Busy;
     public override int ScreenCount => Screens;
+    public override ScreensaverDelay ScreensaverDelay => Delay;
+    public override void SetScreensaverDelay(int minutes) => Delay = Delay with { Never = minutes == 0, Minutes = minutes > 0 ? minutes : Delay.Minutes };
     public override bool IsAdmin => Admin;
     public override bool RestartAsAdmin(IEnumerable<string> args) => false;
     public override bool StartsWithWindows => Autostarts;

@@ -5,6 +5,13 @@ using static ThemeMania.Builder.Setup.InstallRun;
 
 namespace ThemeMania.Builder.Setup;
 
+/// <summary>When the screensaver starts.</summary>
+/// <param name="Ours">The Theme Mania screensaver is the one Windows has.</param>
+/// <param name="Minutes">The wait, in whole minutes; null when none is set.</param>
+/// <param name="Never">It is switched off.</param>
+/// <param name="Fixed">A policy on this PC decides it.</param>
+public sealed record ScreensaverDelay(bool Ours, int? Minutes, bool Never, bool Fixed);
+
 /// <summary>
 /// The LockScreen and Screensaver parts of Setup-Theme.ps1: everything about them that can be decided and done without
 /// Windows' lock screen call (which only PowerShell can make: engine\set_lockscreen.ps1).
@@ -15,7 +22,8 @@ namespace ThemeMania.Builder.Setup;
 ///
 /// Screensaver: copies shared\screensaver\ThemeMania.scr to %LOCALAPPDATA%\ThemeMania\Screensaver, writes screensaver.ini
 /// beside it (the theme's video, picture, background colour, which monitors), and points Windows at it: HKCU\Control
-/// Panel\Desktop SCRNSAVE.EXE, ScreenSaveActive = 1, and ScreenSaveTimeOut = 600 only when no wait is set. The values that
+/// Panel\Desktop SCRNSAVE.EXE, ScreenSaveActive = 1 (0 for "never"), and ScreenSaveTimeOut: the delay asked for, else the wait
+/// Windows has, else 600. The delay can also be changed by itself (<see cref="SetDelay"/>), which the app does. The values that
 /// were there are written to previous.json beside the program and to the backup folder first.
 ///
 /// Tests point these somewhere else; nothing else should:
@@ -110,6 +118,24 @@ public static class DesktopParts
 
     private static int? Seconds(string? value) => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int seconds) ? seconds : null;
 
+    /// <summary>The longest wait Windows' own screensaver settings take, in minutes.</summary>
+    public const int LongestDelay = 9999;
+
+    /// <summary>When the screensaver starts, as Windows has it now.</summary>
+    public static ScreensaverDelay Delay(IDesktop desktop) => new(
+        IsOurs(desktop.Get(Saver)),
+        Seconds(desktop.Get(Wait)) is > 0 and var s ? (int)Math.Ceiling(s / 60.0) : null,
+        desktop.Get(Active) == "0",
+        new[] { Saver, Active, Wait }.Any(name => desktop.Policy(name) is { Length: > 0 }));
+
+    /// <summary>Changes when the screensaver starts, at once. Zero is never; the wait is then kept, for when it is switched on again.</summary>
+    public static void SetDelay(IDesktop desktop, int minutes)
+    {
+        desktop.Set(Active, minutes > 0 ? "1" : "0");
+        if (minutes > 0) desktop.Set(Wait, $"{minutes * 60}");
+        desktop.Notify(minutes > 0, minutes > 0 ? minutes * 60 : null);
+    }
+
     public static InstallResult Restore(InstallRun r, IDesktop desktop)
     {
         string kept = Path.Combine(Home, "previous.json");
@@ -127,7 +153,12 @@ public static class DesktopParts
             {
                 r.Say($"remove {Saver} (no screensaver was set before)");
                 if (!r.DryRun) desktop.Delete(name);
-            }                                               // the other two had no value: leave what is there
+            }
+            else if (name == Active && desktop.Get(Active) == "0")      // "never" was for ours only
+            {
+                r.Say($"set {Active} back to 1");
+                if (!r.DryRun) desktop.Set(name, "1");
+            }                                               // otherwise these two had no value: leave what is there
         string? saver = Was(Saver);
         if (!r.DryRun)
         {
@@ -202,20 +233,25 @@ public static class DesktopParts
         }
         if (!string.Equals(saver, value, StringComparison.OrdinalIgnoreCase))
             Change(Saver, value, $@"make it the Windows screensaver (Control Panel\Desktop {Saver} = {value})");
-        if (active != "1") Change(Active, "1", $"switch the screensaver on ({Active} = 1)");
-        int? chosen = Seconds(wait) is > 0 and var s ? s : null;
-        if (chosen == null)
-            Change(Wait, $"{DefaultWait}", $"set the wait to {Minutes(DefaultWait)} (none was set; a wait you have chosen is never changed)");
-        if (changed && !r.DryRun) desktop.Notify(true, chosen == null ? DefaultWait : null);
+        // Switched off while it was ours: "never" was chosen, and a change of theme leaves that as it is.
+        bool never = r.Options.Delay is { } asked ? asked == 0 : mine && active == "0";
+        if (active != (never ? "0" : "1"))
+            Change(Active, never ? "0" : "1", never ? $"keep the screensaver from starting by itself ({Active} = 0)" : $"switch the screensaver on ({Active} = 1)");
+        int? had = Seconds(wait) is > 0 and var s ? s : null;
+        int seconds = r.Options.Delay is > 0 and var minutes ? minutes * 60 : had ?? DefaultWait;
+        if (seconds != had)
+            Change(Wait, $"{seconds}", $"set the wait to {Minutes(seconds)}" + (r.Options.Delay is > 0 ? "" : " (none was set)"));
+        if (changed && !r.DryRun) desktop.Notify(!never, seconds != had ? seconds : null);
 
-        string after = Minutes(chosen ?? DefaultWait);
+        string starts = never ? "never starts by itself" : $"after {Minutes(seconds)}";
         string what = video != "" ? "plays the backdrop video" : "shows the theme's picture (the backdrop video is not on this PC yet)";
         string where = everywhere ? "on every screen" : "on the main screen, the others plain";
-        r.Notes.Add($"Screensaver: it starts after {after} without mouse or keyboard. If Windows turns the screen off "
+        if (never) r.Notes.Add("Screensaver: it never starts by itself, as chosen. Theme Mania's main window has the setting.");
+        else r.Notes.Add($"Screensaver: it starts {starts} without mouse or keyboard. If Windows turns the screen off "
                     + "sooner than that (Settings > System > Power > Screen, sleep & hibernate time-outs), you will not see it: "
-                    + "make that time longer, or the wait shorter (Settings > Personalisation > Lock screen > Screen saver).");
+                    + "make that time longer, or the wait shorter (in Theme Mania's main window).");
         if (video == "")
             r.Notes.Add("Screensaver: apply the theme's animated backdrop (which brings the video), then the screensaver again, to have the video.");
-        return new("done", !changed && mine ? $"already set; {what} {where}" : $"Theme Mania screensaver set: {what} {where}, after {after}");
+        return new("done", !changed && mine ? $"already set; {what} {where}" : $"Theme Mania screensaver set: {what} {where}, {starts}");
     }
 }
