@@ -248,8 +248,11 @@ public class Windows(Screens screens) : IDisposable
         Find<CheckBox>(window, "StartupCheck").IsChecked = false;
         Find<ComboBox>(window, "ScheduleBox").SelectedIndex = 3;
         Press(window, "CheckButton");
-        await Until(() => Find<Button>(main, "UpdateReady").IsVisible);
+        await Until(() => Find<Button>(window, "InstallButton").IsVisible);
         await Draw(window, "updates");
+        Assert.Null(updates.ReadyVersion);                            // nothing is downloaded before it is asked for
+        await updates.LookAsync();                                    // what the schedule does
+        await Until(() => Find<Button>(main, "UpdateReady").IsVisible);
         Assert.Contains("3.2.0", _pc.Tray!.Said.Single());
 
         main.Command("update");                                       // refused while a window is open
@@ -261,6 +264,25 @@ public class Windows(Screens screens) : IDisposable
         Assert.Contains(main.Menu(), i => i?.Key == "update");
         main.Command("update");
         Assert.Equal((1, true), (source.Applied, quit));
+    });
+
+    [Fact]
+    public Task Check_now_offers_to_download_and_install() => screens.Run(async () =>
+    {
+        var source = new NewerVersion();
+        using var updates = new Mania.Common.Updates.ProgramUpdates(source, new(new(Path.Combine(_library.Folder, "shared")), "theme-mania"));
+        var main = _library.Window(_engine, _pc, _dialogs);
+        bool quit = false;
+        (main.Updates, main.Quit) = (updates, () => quit = true);
+        main.StartUp(false, []);
+        Press(main, "UpdatesButton");
+        var window = Child<UpdatesWindow>(main);
+        Press(window, "CheckButton");
+        await Until(() => Find<Button>(window, "InstallButton").IsVisible);
+        Assert.Equal("Download and install", Find<Button>(window, "InstallButton").Content);
+        Press(window, "InstallButton");
+        await Until(() => quit);
+        Assert.Equal(1, source.Applied);
     });
 
     [Fact]
