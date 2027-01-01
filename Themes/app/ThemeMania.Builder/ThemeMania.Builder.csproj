@@ -18,6 +18,18 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
+  <!-- The code shared by the Mania programs is a git submodule in the repository's common folder. -->
+  <PropertyGroup>
+    <ManiaCommonAi>$(MSBuildThisFileDirectory)..\..\..\common\src\Mania.Common.Ai\Mania.Common.Ai.csproj</ManiaCommonAi>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(ManiaCommonAi)" />
+    <InternalsVisibleTo Include="ThemeMania.Tests" />
+  </ItemGroup>
+  <Target Name="CheckCommon" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="!Exists('$(ManiaCommonAi)')">
+    <Error Text="The common folder is empty. Run: git submodule update --init" />
+  </Target>
+
   <!-- Pictures. The version is the one Avalonia.Skia brings to the app, whose copy the package shares: change both together. -->
   <ItemGroup>
     <PackageReference Include="SkiaSharp" Version="3.119.4" />

@@ -477,7 +477,7 @@ The C# parts are in `app\ThemeMania.Builder` (`ThemeManiaBuilder.exe`, packaged 
 | 5 | The theme definitions and the catalogue made from them, the theme creator, moving backdrops made from a picture, and previews | Done 1 Jan 2027. Definitions and catalogue: the same values for all 15 themes. Creator: the same colours from 1,500 random choices and 18 pictures, and three whole user themes of 863 files each, every one the same but for the order of names, the way numbers are written, and the video. Moving backdrops: at most 1 level in 255 in a few pixels. Previews: every pixel the same |
 
 Blender backdrops, the sound scripts, the AI, the device lighting and downloads stay Python, so the package keeps its Python
-helper. `Setup-Theme.ps1` needs no Python any more. From part 3 on, pictures
+helper (the AI, lighting and downloads followed later, see below). `Setup-Theme.ps1` needs no Python any more. From part 3 on, pictures
 are written by another library (SkiaSharp, which the app's window already uses), so they are compared by their pixels.
 
 The drawing tools in `ThemeMania.Builder\Drawing` work as Pillow's do (its licence is beside them), so that the artwork
@@ -491,3 +491,18 @@ with them. A user theme made before part 5 has its video made once more at its n
 Each part replaces its Python in the same change, so nothing is kept twice.
 
 Version 3.1.0 (1 Jan 2027) is the first release with all five parts.
+
+## After stage 4: the AI, the device lights and downloads in C#
+
+- Done 1 Jan 2027, not released yet. They are in `ThemeMania.Builder`: `Asking\` (the AI), `Lighting\` (SteelSeries and
+  Logitech) and `Library\Downloads.cs`. The older notes above about `ai_engine.py`, `shared_ai.py`, `rgb_gamesense.py`,
+  `rgb_logitech.py` and `engine_host.py` no longer apply; those files are in the repository's history.
+- The program no longer starts a helper that stays running. `python\ThemeManiaEngine.exe` only runs the sound scripts.
+- The AI's settings, encryption of keys, list of services and starting of Ollama are mania-common's (`Mania.Common.Ai`).
+  Asking stays here, because a palette needs longer answers from Ollama, plainer requests when Claude refuses one, wide
+  pictures, and a refused picture told apart from a misshapen request.
+- G HUB's DLL is now loaded by the program itself. A crash inside that DLL would close Theme Mania.
+- Compared with the Python on a stand-in server: 1,500 made-up AI requests (same requests, answers, messages and counts,
+  but for `NaN`, which is not JSON and is no longer accepted), 3,000 picture sizes, and everything sent to both makers'
+  lights for 303 sets of colours.
+- Not checked: a real AI service, real SteelSeries and Logitech devices, and a download from GitHub.

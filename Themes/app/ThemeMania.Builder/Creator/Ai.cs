@@ -4,7 +4,7 @@ using ThemeMania.Builder.Library;
 
 namespace ThemeMania.Builder.Creator;
 
-/// <summary>What the theme creator says to the AI, and what it makes of the answer. Asking it is the engine's Python (ai_engine.py).</summary>
+/// <summary>What the theme creator says to the AI, and what it makes of the answer. Asking it is AskAi's part.</summary>
 public static class Ai
 {
     private const string Designer = """
@@ -120,11 +120,17 @@ public static class Ai
         : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ThemeMania", "painted");
 
     /// <summary>Saves a picture the AI painted as a PNG. One that is smaller than the backdrop is enlarged to fill it.</summary>
-    public static (int Width, int Height, bool Enlarged) KeepPainted(string painted, string to)
+    public static (int Width, int Height, bool Enlarged) KeepPainted(byte[] painted, string to)
     {
         Picture picture;
-        try { picture = Picture.LoadUpright(painted); }
+        string file = Path.Combine(Path.GetTempPath(), $"tm_painted_{Guid.NewGuid():N}");
+        try
+        {
+            File.WriteAllBytes(file, painted);
+            picture = Picture.LoadUpright(file);
+        }
         catch (Exception e) when (e is IOException or InvalidDataException) { throw new ThemeException("The picture that came back could not be opened. Press Paint again."); }
+        finally { File.Delete(file); }
         bool small = picture.Width < UserBackdrop.Width || picture.Height < UserBackdrop.Height;
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
         (small ? picture.Fill(UserBackdrop.Width, UserBackdrop.Height) : picture).SavePng(to);

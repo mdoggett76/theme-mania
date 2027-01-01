@@ -1,17 +1,18 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ThemeMania.Builder.Asking;
 using ThemeMania.Builder.Library;
+using ThemeMania.Builder.Lighting;
 using ThemeMania.Builder.Moving;
 using ThemeMania.Builder.Preview;
 
 namespace ThemeMania.Builder.Creator;
 
 /// <summary>
-/// What the app asks of the engine and is answered in C#: the theme creator, the previews and the catalogue. Calls that are not
-/// here go to the engine's Python (installer\engine_host.py): the AI, the device lighting and downloads. Some calls here use
-/// those themselves.
+/// What the app asks of the engine: the theme creator, the previews and the catalogue, downloads, the AI and the device lights.
+/// Disposing of it gives the lights back and stops the Ollama that was started here.
 /// </summary>
-public sealed class Calls
+public sealed partial class Calls : IDisposable
 {
     /// <summary>One call being answered: what it was given, what it says meanwhile, and whether it was asked to stop.</summary>
     /// <param name="Happened">raises an event: its name and data</param>
@@ -24,20 +25,23 @@ public sealed class Calls
         public (int Width, int Height) Size(string name) => ((int)Args[name]![0]!.GetValue<double>(), (int)Args[name]![1]!.GetValue<double>());
     }
 
-    /// <summary>Asks the engine's Python: the call, its arguments, what to do with its events, and how it is stopped.</summary>
-    public delegate Task<JsonNode?> AskPython(string call, JsonObject args, Action<string, JsonObject>? happened, CancellationToken cancel);
-
     private const int PreviewWidth = 480, PreviewHeight = 270, PreviewRate = 15;
 
     private readonly ThemeLibrary _library;
     private readonly UserThemes _themes;
     private readonly Python _python;
-    private readonly AskPython _ask;
     private readonly Dictionary<string, Func<Call, JsonNode?>> _calls;
+    private readonly Downloads _downloads;
+    private readonly AskAi _ai;
+    private readonly Lights _lights;
 
-    public Calls(ThemeLibrary library, Python python, AskPython ask)
+    /// <param name="python">runs the sound scripts</param>
+    /// <param name="log">told what goes wrong with the lights</param>
+    /// <param name="downloads">this and what follows: in place of the real ones, for tests</param>
+    public Calls(ThemeLibrary library, Python python, Action<string> log, Downloads? downloads = null, AskAi? ai = null, Lights? lights = null)
     {
-        (_library, _themes, _python, _ask) = (library, new(library), python, ask);
+        (_library, _themes, _python) = (library, new(library), python);
+        (_downloads, _ai, _lights) = (downloads ?? new(Release.Load(library.Root).Repository), ai ?? new(new()), lights ?? new(log, LightMake.All(log)));
         _calls = new()
         {
             ["creator"] = _ => new JsonObject
@@ -49,7 +53,7 @@ public sealed class Calls
             ["expand"] = Expand,
             ["check_name"] = CheckName,
             ["seeds_from_picture"] = c => Seeds.FromPicture(c.Words("path")) is var (seeds, tags, notes) ? With(seeds.Json(), ("tags", Json(tags)), ("notes", Json(notes))) : null,
-            ["seeds_from_ai"] = c => Ai.Seeds(c.Words("request"), c.Args["previous"] as JsonObject, question => Ask("ask_json", question, c)),
+            ["seeds_from_ai"] = c => Ai.Seeds(c.Words("request"), c.Args["previous"] as JsonObject, question => Asked(() => _ai.Ask(UserThemes.Words(question["system"]), UserThemes.Words(question["user"]), question["schema"]!.AsObject(), question["temperature"]!.GetValue<double>(), cancel: c.Cancel))),
             ["load_theme"] = Load,
             ["make_theme"] = Make,
             ["delete_theme"] = c => Done(() => _themes.Delete(c.Words("slug"))),
@@ -64,11 +68,17 @@ public sealed class Calls
             ["paint"] = Paint,
             ["ffmpeg"] = _ => new JsonObject { ["path"] = Ffmpeg.Find(library.Root)?.Path, ["download"] = FfmpegItems().Sum(i => i["size"]!.GetValue<long>()) },
             ["get_ffmpeg"] = GetFfmpeg,
-            ["download"] = c => Ask("fetch", new() { ["folder"] = library.Build(c.Words("slug")), ["item"] = c.Args["item"]?.DeepClone() }, c),
-            ["lights_apply"] = c => Ask("light", new() { ["colours"] = LightColours(c.Words("slug")) }, c),
+            ["download"] = c => Done(() => _downloads.Install(library.Build(c.Words("slug")), c.Args["item"]!.AsObject(), Told(c), c.Cancel)),
             ["preview"] = c => new ThemePreview(library, c.Words("slug")).Pieces(c.Args["sizes"]!.AsObject(), c.Words("out")),
             ["preview_frames"] = c => Json(ThemePreview.Frames(Ffmpeg.Needed(library.Root), c.Words("video"), c.Size("size").Width, c.Size("size").Height, cancel: c.Cancel)),
         };
+        foreach (var (name, answer) in ServiceCalls()) _calls[name] = answer;
+    }
+
+    public void Dispose()
+    {
+        _lights.Dispose();
+        _ai.Dispose();
     }
 
     public bool Has(string call) => _calls.ContainsKey(call);
@@ -90,7 +100,7 @@ public sealed class Calls
         return null;
     }
 
-    private JsonNode? Ask(string call, JsonObject args, Call from) => _ask(call, args, from.Happened, from.Cancel).GetAwaiter().GetResult();
+    private static Action<long, long> Told(Call c) => (done, total) => c.Happened("progress", new() { ["done"] = done, ["total"] = total });
 
     private static JsonNode Expand(Call c)
     {
@@ -168,20 +178,16 @@ public sealed class Calls
     /// <summary>A picture painted by the chosen AI, kept in the "painted" folder.</summary>
     private JsonNode Paint(Call c)
     {
-        string stem = "wallpaper", painted = Path.Combine(Path.GetTempPath(), $"tm_painted_{Guid.NewGuid():N}");
+        string stem = "wallpaper";
         try { stem = UserThemes.SlugFor(c.Words("name")); }
         catch (ThemeException) { }
         string to = Path.Combine(c.Words("folder") is { Length: > 0 } folder ? folder : Ai.PaintedFolder, $"{stem}-{DateTime.Now:yyyyMMdd-HHmmss}.png");
-        try
-        {
-            Ask("make_image", new() { ["prompt"] = c.Words("prompt"), ["width"] = UserBackdrop.Width, ["height"] = UserBackdrop.Height, ["out"] = painted }, c);
-            var (width, height, enlarged) = Ai.KeepPainted(painted, to);
-            return new JsonObject { ["path"] = to, ["width"] = width, ["height"] = height, ["enlarged"] = enlarged };
-        }
-        finally { File.Delete(painted); }
+        byte[] painted = Asked(() => _ai.Paint(c.Words("prompt"), UserBackdrop.Width, UserBackdrop.Height, cancel: c.Cancel));
+        var (width, height, enlarged) = Ai.KeepPainted(painted, to);
+        return new JsonObject { ["path"] = to, ["width"] = width, ["height"] = height, ["enlarged"] = enlarged };
     }
 
-    // ------------------------------------------------------------------ ffmpeg, and the lights
+    // ------------------------------------------------------------------ ffmpeg
     /// <summary>
     /// What to download when ffmpeg is not on the PC: the "tools": {"ffmpeg": […]} entry of theme_files.json. Whatever an item
     /// says, its files go into the library's ffmpeg folder.
@@ -206,20 +212,14 @@ public sealed class Calls
         if (Ffmpeg.Find(_library.Root) is { } here) return here.Path;
         var items = FfmpegItems();
         if (items.Count == 0) throw new ThemeException("ffmpeg, the free video program that makes the backdrop, is not on this PC, and this version of Theme Mania cannot download it." + Yourself);
-        double total = items.Sum(i => i["size"]!.GetValue<double>()), before = 0;
+        long total = items.Sum(i => i["size"]!.GetValue<long>()), before = 0;
+        var tell = Told(c);
         foreach (var item in items)
         {
-            double start = before;
-            Ask("fetch", new() { ["folder"] = _library.Root, ["item"] = item.DeepClone() },
-                c with { Happened = (name, data) => c.Happened(name, name == "progress" ? new() { ["done"] = start + data["done"]!.GetValue<double>(), ["total"] = total } : data) });
-            before += item["size"]!.GetValue<double>();
+            long start = before;
+            _downloads.Install(_library.Root, item, (done, _) => tell(start + done, total), c.Cancel);
+            before += item["size"]!.GetValue<long>();
         }
         return Ffmpeg.Find(_library.Root)?.Path ?? throw new ThemeException("ffmpeg was downloaded, but ffmpeg.exe was not in the download." + Yourself);
-    }
-
-    private JsonObject LightColours(string slug)
-    {
-        var p = _library.Palette(slug);
-        return new() { ["primary"] = p.Green.Hex(), ["secondary"] = p.GradEnd.Hex(), ["surface"] = p.Colour("BG_2").Hex() };
     }
 }

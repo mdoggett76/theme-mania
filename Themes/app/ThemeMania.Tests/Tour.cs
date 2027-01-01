@@ -1,3 +1,4 @@
+using ThemeMania.Builder.Library;
 using Avalonia.Controls;
 using static ThemeMania.Tests.Screens;
 
@@ -5,8 +6,7 @@ namespace ThemeMania.Tests;
 
 /// <summary>
 /// Pictures of the windows with the real themes and the real engine, to look at after a change. It runs only when it is told
-/// where things are: THEME_MANIA_TOUR, a library with built themes; THEME_MANIA_SHOTS, where the pictures go;
-/// THEME_MANIA_ENGINE, engine_host.py when the library's own is not to be used.
+/// where things are: THEME_MANIA_TOUR, a library with built themes; THEME_MANIA_SHOTS, where the pictures go.
 /// </summary>
 [Collection("Screens")]
 public class Tour(Screens screens)

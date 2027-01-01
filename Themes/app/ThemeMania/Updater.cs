@@ -1,3 +1,4 @@
+using ThemeMania.Builder.Library;
 using Velopack;
 using Velopack.Sources;
 

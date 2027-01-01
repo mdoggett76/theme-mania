@@ -1,3 +1,4 @@
+using ThemeMania.Builder.Library;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
