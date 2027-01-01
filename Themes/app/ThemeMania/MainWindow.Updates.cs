@@ -24,9 +24,9 @@ public partial class MainWindow
         }
     }
 
-    private void Updates_Click(object? sender, RoutedEventArgs e)
+    private async void Updates_Click(object? sender, RoutedEventArgs e)
     {
-        if (_updates != null) new UpdatesWindow(_updates).ShowDialog(this).Watch();
+        if (_updates != null && await new UpdatesWindow(_updates).ShowDialog<bool?>(this) == true) RestartToUpdate();
     }
 
     private void OfferUpdate(string version)
