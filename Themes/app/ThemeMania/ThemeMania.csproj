@@ -28,6 +28,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(ManiaCommon)" />
+    <ProjectReference Include="..\ThemeMania.Builder\ThemeMania.Builder.csproj" />
   </ItemGroup>
   <Target Name="CheckCommon" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="!Exists('$(ManiaCommon)')">
     <Error Text="The common folder is empty. Run: git submodule update --init" />

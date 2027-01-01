@@ -108,12 +108,12 @@ public class Rules : IDisposable
         Assert.Empty(Library.Sync(shipped, library, "1"));
         Assert.False(Library.NeedsSync(library, "1"));
         Directory.CreateDirectory(Path.Combine(library, "themes", "my-storm"));
-        File.WriteAllText(Path.Combine(library, "themes", "my-storm", "theme.py"), "mine");
+        File.WriteAllText(Path.Combine(library, "themes", "my-storm", "user_theme.json"), "mine");
         Ship("2", "Setup-Theme.ps1", "build/aurora/theme.json");
         Assert.Empty(Library.Sync(shipped, library, "2"));
         Assert.False(Directory.Exists(Path.Combine(library, "old")));
         Assert.Equal("2", File.ReadAllText(Path.Combine(library, "Setup-Theme.ps1")));
-        Assert.Equal("mine", File.ReadAllText(Path.Combine(library, "themes", "my-storm", "theme.py")));
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(library, "themes", "my-storm", "user_theme.json")));
     }
 
     // ---------------------------------------------------------------- what the setup prints
@@ -151,7 +151,7 @@ public class Rules : IDisposable
     }
 }
 
-/// <summary>The app's side of the conversation with the engine, with the real engine (skipped where there is no Python).</summary>
+/// <summary>The app's side of the conversation with the engine, with the real engine.</summary>
 public sealed class EngineTalk : IDisposable
 {
     private readonly string? _library = Paths.FindLibrary();
@@ -165,23 +165,27 @@ public sealed class EngineTalk : IDisposable
         Assert.NotNull(_library);
         Environment.SetEnvironmentVariable("THEME_MANIA_SETTINGS", Path.Combine(_folder, "settings.json"));
         using var engine = new Engine(_library);
-        JsonNode hello;
-        try { hello = (await engine.Ask("hello"))!; }
-        catch (EngineException e) when (e.Kind == "other") { return; }                        // no Python, or not the packages it needs
-        Assert.Contains(".png", hello["picture_types"]!.AsArray().Select(t => t!.GetValue<string>()));
+        var creator = (await engine.Ask("creator"))!;
+        Assert.Contains(".png", creator["picture_types"]!.AsArray().Select(t => t!.GetValue<string>()));
         var palette = new Palette((await engine.Ask("expand", new { seeds = FakeEngine.Seeds }))!["palette"]!.AsObject());
         foreach (var name in new[] { "BG_0", "BG_1", "BG_2", "BG_3", "BG_4", "GREEN", "GREEN_HI", "GRAD_END", "TEXT", "TEXT_2", "TITLE_TEXT", "TEXT_ON_RED", "TEXT_ON_GREEN", "LINE",
                      "LINE_DIM", "RED", "SKIN_SELECTION", "PREVIEW_BG" }) _ = palette[name];
         Assert.True((await Assert.ThrowsAsync<EngineException>(() => engine.Ask("check_name", new { name = "?" }))).IsPlain);
-        Assert.Equal("other", (await Assert.ThrowsAsync<EngineException>(() => engine.Ask("no_such_call"))).Kind);
+        Assert.Equal("other", (await Assert.ThrowsAsync<EngineException>(() => engine.Ask("no_such_call"))).Kind);          // whether or not there is a Python here
 
         // a loop that plays until it is stopped
-        var picture = Path.Combine(_folder, "p.ppm");
-        await File.WriteAllBytesAsync(picture, [.. "P6 64 36 255\n"u8, .. new byte[64 * 36 * 3]]);
+        var picture = Path.Combine(_folder, "p.png");
+        new Builder.Picture(64, 36, [.. Enumerable.Repeat<byte>(90, 64 * 36 * 3)]).SavePng(picture);
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         int frames = 0;
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.Ask("play_motion", new { path = picture, effects = new[] { "drift" }, seconds = 4 },
             (name, _) => { if (name == "frame" && Interlocked.Increment(ref frames) == 3) stop.Cancel(); }, stop.Token));
         Assert.True(frames >= 3);
+
+        // what Python answers, where there is one with the packages it needs
+        JsonNode hello;
+        try { hello = (await engine.Ask("hello"))!; }
+        catch (EngineException e) when (e.Kind == "other") { return; }
+        Assert.NotEmpty(hello["providers"]!.AsArray());
     }
 }

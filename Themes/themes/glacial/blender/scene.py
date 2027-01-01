@@ -8,7 +8,7 @@ middle distance, small floes bobbing close by, snowy mountains far away.
 All made in code (no downloads): ice and mountains are numpy height fields and ring meshes, the sea is a grid moved by
 geometry nodes (swell + splash ripples), the sky is Blender's physical sky.
 
-Seamless loop (N frames, BACKDROP_FRAMES in theme.py), the brief's option 3:
+Seamless loop (N frames, BACKDROP_FRAMES in theme.jsonc), the brief's option 3:
 - the glacier never visibly changes: chunks break off above the frame, so no scar is ever seen
 - each chunk falls once per loop, floats off the edge of the frame, and is shrunk to nothing while it is out of view
   for the jump back to the top (so motion blur can't draw a streak)

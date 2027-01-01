@@ -12,7 +12,7 @@ flows that look like real lava: more orange, no cracked-mud pattern):
   and as it cools, thin glowing cracks in the crust. The old flat lake with its cell pattern is gone.
 - the fountain is ~16,000 clots and sparks thrown in bursts on ballistic arcs, plus a glowing jet volume for its body.
 
-Seamless loop (N frames, BACKDROP_FRAMES in theme.py):
+Seamless loop (N frames, BACKDROP_FRAMES in theme.jsonc):
 - lava surface, jet and smoke drift with the flow-map trick (two copies half a cycle apart, cross-faded), whole
   cycles per loop
 - every burst of clots relaunches a whole number of times per loop (fract(f*k + phase))

@@ -41,6 +41,6 @@ the bank and drift are whole-number sine cycles per loop.
 
 ## Files
 
-- `themes\flight\theme.py`: palette (options A and B until approval)
+- `themes\flight\theme.jsonc`: palette (options A and B until approval)
 - `themes\flight\blender\scene.py`: the backdrop
 - `themes\flight\sounds.py`

@@ -410,7 +410,7 @@ public partial class CreatorWindow
     }
 
     // ====================================================================== the choice, for the engine and in words
-    /// <summary>The backdrop as theme_maker.create_theme takes it, or what is missing.</summary>
+    /// <summary>The backdrop as the engine takes it (UserThemes.Create), or what is missing.</summary>
     private (JsonObject? Backdrop, string Problem) Backdrop()
     {
         if (Kind == BackdropKind.Video)

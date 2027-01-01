@@ -13,7 +13,7 @@ namespace ThemeMania;
 /// <summary>
 /// The theme creator: name, colours, backdrop, build. Closes with the slug of the theme it built, or with nothing.
 ///
-/// The engine does the work (theme_maker.py, creator.py); this is the window. This part has the steps, the name and the
+/// The engine does the work (ThemeMania.Builder, its Creator folder); this is the window. This part has the steps, the name and the
 /// colours; CreatorWindow.Backdrop.cs the backdrop and its preview; CreatorWindow.Build.cs the build and closing.
 /// Until a theme is built nothing it wrote is kept: closing deletes a new theme that was never finished.
 /// </summary>
@@ -58,12 +58,12 @@ public partial class CreatorWindow : ManiaWindow
     private int _expanding;
     private bool _isClosed;
 
-    private CreatorWindow(IEngine engine, Pc pc, Dialogs dialogs, JsonObject hello, string? edit, bool imported)
+    private CreatorWindow(IEngine engine, Pc pc, Dialogs dialogs, JsonObject creator, string? edit, bool imported)
     {
         (_engine, _pc, _dialogs, _editing, _fresh) = (engine, pc, dialogs, edit, imported);
-        IReadOnlyList<string> List(string name) => hello[name]!.AsArray().Select(n => n!.GetValue<string>()).ToList();
+        IReadOnlyList<string> List(string name) => creator[name]!.AsArray().Select(n => n!.GetValue<string>()).ToList();
         (_pictureTypes, _videoTypes, _effectNames) = (List("picture_types"), List("video_types"), List("effects").OrderBy(e => Array.IndexOf(EffectOrder, e) is >= 0 and var place ? place : 99).ToList());
-        _themesFolder = Path.Combine(hello["library"]!.GetValue<string>(), "themes");
+        _themesFolder = Path.Combine(creator["library"]!.GetValue<string>(), "themes");
         InitializeComponent();
         if (edit != null && !imported) Title = "Change a theme";
         foreach (var (key, name, what) in SeedLabels) AddSwatch(key, name, what);
@@ -78,11 +78,11 @@ public partial class CreatorWindow : ManiaWindow
     /// <summary>Makes the window, filled with a theme when one is to be changed.</summary>
     public static async Task<CreatorWindow> Open(IEngine engine, Pc pc, Dialogs dialogs, string? edit = null, bool imported = false, bool atBuild = false)
     {
-        var hello = (await engine.Ask("hello"))!.AsObject();
+        var creator = (await engine.Ask("creator"))!.AsObject();
         var theme = edit == null ? null : (await engine.Ask("load_theme", new { slug = edit }))!.AsObject();
-        var window = new CreatorWindow(engine, pc, dialogs, hello, edit, imported);
+        var window = new CreatorWindow(engine, pc, dialogs, creator, edit, imported);
         if (theme != null) window.Load(theme);
-        await window.SetSeeds((theme?["seeds"] ?? hello["default_seeds"])!.AsObject());
+        await window.SetSeeds((theme?["seeds"] ?? creator["default_seeds"])!.AsObject());
         window._ready = true;
         window.Go(theme != null && atBuild ? 3 : 0);
         return window;

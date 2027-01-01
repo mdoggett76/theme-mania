@@ -7,7 +7,7 @@ using Avalonia.Media.Imaging;
 
 namespace ThemeMania;
 
-/// <summary>A theme's colours by the names its theme.py gives them (BG_0, GREEN, TITLE_TEXT …), as the engine sends them.</summary>
+/// <summary>A theme's colours by the names its definition gives them (BG_0, GREEN, TITLE_TEXT …), as the engine sends them.</summary>
 public sealed class Palette(JsonObject names)
 {
     public Color this[string name] => Look.Colour(names[name]!);

@@ -3,16 +3,17 @@ using System.Text.Json.Nodes;
 namespace ThemeMania.Builder;
 
 /// <summary>
-/// A theme's names and colours, from build\&lt;theme&gt;\palette.json, which the engine writes from the theme's theme.py
-/// (engine\theme.py). The colours carry the palette's own role names: Green is the primary accent whatever its hue, Red
-/// the close and alert colour, GradEnd the end of the signature gradient.
+/// A theme's names and colours (see ThemeLibrary for where they come from). The colours carry the palette's own role names:
+/// Green is the primary accent whatever its hue, Red the close and alert colour, GradEnd the end of the signature gradient.
 /// </summary>
 public sealed class Palette
 {
-    /// <summary>The form of palette.json: PALETTE_FORMAT in engine\theme.py.</summary>
-    public const int Format = 1;
+    /// <summary>The form of palette.json, which engine\theme.py reads.</summary>
+    private const int Format = 1;
 
     private readonly JsonObject _values;
+
+    public Palette(string slug, JsonObject values) => (Slug, _values) = (slug, values);
 
     public Palette(JsonObject file)
     {
@@ -21,12 +22,18 @@ public sealed class Palette
         _values = file["values"]!.AsObject();
     }
 
-    public static Palette Load(string path) => new(JsonNode.Parse(File.ReadAllText(path))!.AsObject());
+    public static Palette Load(string path) => new(JsonNode.Parse(System.IO.File.ReadAllText(path))!.AsObject());
 
-    private JsonNode Value(string name) => _values[name] ?? throw new InvalidDataException($"the theme's theme.py has no {name}");
+    /// <summary>The palette as palette.json holds it.</summary>
+    public JsonObject File() => new() { ["format"] = Format, ["slug"] = Slug, ["values"] = _values.DeepClone() };
+
+    /// <summary>A value by its palette name; null when the theme does not have it.</summary>
+    public JsonNode? Find(string name) => _values[name];
+
+    private JsonNode Value(string name) => _values[name] ?? throw new InvalidDataException($"the theme's definition has no {name}");
     private string Words(string name) => Value(name).GetValue<string>();
     private double Number(string name, double? otherwise = null) => _values[name]?.GetValue<double>() ?? otherwise ?? Value(name).GetValue<double>();
-    private Rgb Colour(string name) => Colour(Value(name));
+    public Rgb Colour(string name) => Colour(Value(name));
     private static Rgb Colour(JsonNode value) => value.AsArray() is var c ? new(c[0]!.GetValue<int>(), c[1]!.GetValue<int>(), c[2]!.GetValue<int>()) : default;
 
     public string Slug { get; }
@@ -128,7 +135,7 @@ public sealed class Palette
     /// <summary>How Steam's blue-grey surfaces are tinted: what red, green and blue are multiplied by.</summary>
     public double[] SteamSurfaceTint => _values["STEAM_SURFACE_TINT"] is JsonArray tint ? [.. tint.Select(v => v!.GetValue<double>())] : [0.86, 0.96, 1.10];
 
-    // the backdrop: files in the build folder's backdrop folder (engine\theme.py names them)
+    // the backdrop: files in the build folder's backdrop folder
     public string BackdropVideo => $"{Name} Backdrop.mp4";
 
     /// <summary>The frame the app themes use for backgrounds and splash pictures.</summary>
@@ -137,13 +144,13 @@ public sealed class Palette
     /// <summary>The frame for the lock screen, when the theme names another.</summary>
     public string LockScreenStill => _values["LOCKSCREEN_STILL"]?.GetValue<string>() ?? BackdropStill;
 
-    /// <summary>The theme's Windows Terminal colours, in the order theme.py gives them.</summary>
+    /// <summary>The theme's Windows Terminal colours, in the order its definition gives them.</summary>
     public IEnumerable<(string Name, Rgb Colour)> Terminal =>
         from entry in Value("WT_SCHEME").AsObject()
         where entry.Value is JsonValue v && v.TryGetValue(out string? text) && text.StartsWith('#')
         select (entry.Key, Rgb.Parse(entry.Value.GetValue<string>()));
 
-    /// <summary>One Windows Terminal colour as theme.py writes it; <paramref name="otherwise"/> when the theme leaves it out.</summary>
+    /// <summary>One Windows Terminal colour as its definition has it; <paramref name="otherwise"/> when the theme leaves it out.</summary>
     public string TerminalText(string name, Rgb? otherwise = null) =>
         Value("WT_SCHEME")[name]?.GetValue<string>() ?? otherwise?.Hex() ?? throw new InvalidDataException($"the theme's WT_SCHEME has no {name}");
 }

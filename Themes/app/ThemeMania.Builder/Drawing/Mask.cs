@@ -39,13 +39,24 @@ public sealed class Mask(int width, int height, byte[]? bytes = null)
     public Mask Times(Mask other) => With(other, (a, b) => a * b / 255);
 
     /// <summary>Every pixel takes the largest value within this many pixels of it: shapes grow.</summary>
-    public Mask Grow(int by) => Make(width, height, (x, y) =>
+    public Mask Grow(int by)
     {
-        byte most = 0;
-        for (int v = Math.Max(0, y - by); v <= Math.Min(height - 1, y + by); v++)
-            for (int u = Math.Max(0, x - by); u <= Math.Min(width - 1, x + by); u++) most = Math.Max(most, this[u, v]);
-        return most;
-    });
+        byte[] Along(byte[] from, int step, int length, int lineStep, int lines)
+        {
+            var to = new byte[from.Length];
+            Parallel.For(0, lines, line =>
+            {
+                for (int i = 0; i < length; i++)
+                {
+                    byte most = 0;
+                    for (int k = Math.Max(0, i - by); k <= Math.Min(length - 1, i + by); k++) most = Math.Max(most, from[line * lineStep + k * step]);
+                    to[line * lineStep + i * step] = most;
+                }
+            });
+            return to;
+        }
+        return new(width, height, Along(Along(Bytes, 1, width, width, height), width, height, 1, width));
+    }
 
     public Mask Blur(double radius) => new(width, height, Blurring.Blur(Bytes, width, height, 1, radius));
 

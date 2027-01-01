@@ -44,7 +44,7 @@ in code like the Aqua fish, surfacing on a fixed rhythm; foam and spray are loop
 
 ## Files
 
-- `themes\shipwrecked\theme.py`: palette (options A and B until approval)
+- `themes\shipwrecked\theme.jsonc`: palette (options A and B until approval)
 - `themes\shipwrecked\blender\scene.py`: the backdrop
 - `themes\shipwrecked\sounds.py`
 - `shared\assets\shipwrecked\`: textures and models, listed in `shared\assets\ASSETS.md`

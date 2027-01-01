@@ -15,7 +15,7 @@ public sealed class ThemeInfo
         Name = json["name"]!.GetValue<string>();
         Author = json["author"]?.GetValue<string>() ?? "";
         Folder = Path.Combine(library, "build", Slug);
-        // As theme_maker.is_user_theme: the marker is what makes a theme the user's own.
+        // As ThemeLibrary.IsUserTheme: the marker is what makes a theme the user's own.
         Mine = Slug.StartsWith("my-") && File.Exists(Path.Combine(library, "themes", Slug, "user_theme.json"));
         Ui = json["ui"] as JsonObject ?? new JsonObject();
         AccentEnd = (json["accentShades"] as JsonArray)?.ElementAtOrDefault(2) is JsonArray shade ? Look.Colour(shade) : null;

@@ -26,13 +26,13 @@ public readonly record struct Rgb(int R, int G, int B)
         return new(Part(a.R, b.R), Part(a.G, b.G), Part(a.B, b.B));
     }
 
-    private double Luminance
+    /// <summary>How light the colour is to the eye: 0 (black) to 1 (white).</summary>
+    public double Luminance => LuminanceOf(R, G, B);
+
+    public static double LuminanceOf(double r, double g, double b)
     {
-        get
-        {
-            static double Part(int v) => v / 255.0 is var x && x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
-            return 0.2126 * Part(R) + 0.7152 * Part(G) + 0.0722 * Part(B);
-        }
+        static double Part(double v) => v / 255 is var x && x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
+        return 0.2126 * Part(r) + 0.7152 * Part(g) + 0.0722 * Part(b);
     }
 
     /// <summary>The WCAG contrast of two colours: 1 (none) to 21.</summary>

@@ -160,10 +160,23 @@ public sealed class Layer
     {
         if (!File.Exists(path)) throw new FileNotFoundException($"{path} is missing");
         using var codec = SKCodec.Create(path) ?? throw new InvalidDataException($"{path} is not a picture that can be read");
+        return Read(codec, path);
+    }
+
+    /// <summary>A picture that is part of another file.</summary>
+    public static Layer Read(byte[] file)
+    {
+        using var data = SKData.CreateCopy(file);
+        using var codec = SKCodec.Create(data) ?? throw new InvalidDataException("this is not a picture that can be read");
+        return Read(codec, "the picture");
+    }
+
+    private static Layer Read(SKCodec codec, string name)
+    {
         var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
         using var bitmap = new SKBitmap(info);
         if (codec.GetPixels(info, bitmap.GetPixels()) is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
-            throw new InvalidDataException($"{path} is damaged");
+            throw new InvalidDataException($"{name} is damaged");
         return new(info.Width, info.Height, bytes: bitmap.GetPixelSpan().ToArray());
     }
 
