@@ -3,8 +3,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using ThemeMania.Builder;
+using ThemeMania.Builder.Asking;
 using ThemeMania.Builder.Creator;
 using ThemeMania.Builder.Library;
+using ThemeMania.Builder.Lighting;
 using ThemeMania.Builder.Moving;
 
 namespace ThemeMania.Tests;
@@ -15,7 +17,7 @@ public class AloneCollection;
 
 /// <summary>
 /// The theme library: its definitions, the catalogue, the themes a user makes. Everything is done to a library made for the
-/// test, with three of Theme Mania's own themes in it. No AI is asked and nothing is downloaded.
+/// test, with three of Theme Mania's own themes in it. No AI is asked and nothing is downloaded from the internet.
 /// </summary>
 [Collection("Alone")]
 public sealed class Creating : IDisposable
@@ -249,10 +251,9 @@ public sealed class Creating : IDisposable
         Assert.Contains("“Storm”", Ai.WallpaperPrompt("", null, "Storm"));
         Assert.StartsWith("An atmospheric scene.", Ai.WallpaperPrompt("", null, ""));
         string to = Path.Combine(_folder, "a", "p.png");
-        Assert.Equal((320, 180, true), Ai.KeepPainted(_picture, to));
+        Assert.Equal((320, 180, true), Ai.KeepPainted(File.ReadAllBytes(_picture), to));
         Assert.Equal((2560, 1440), Picture.SizeOf(to));
-        File.WriteAllText(Path.Combine(_folder, "no.png"), "not a picture");
-        Assert.Throws<ThemeException>(() => Ai.KeepPainted(Path.Combine(_folder, "no.png"), to));
+        Assert.Throws<ThemeException>(() => Ai.KeepPainted("not a picture"u8.ToArray(), to));
     }
 
     // ------------------------------------------------------------------ a user's themes
@@ -376,49 +377,62 @@ public sealed class Creating : IDisposable
         Assert.Equal(3, got["palette"]!["GREEN"]!.AsArray().Count);
     }
 
-    // ------------------------------------------------------------------ what needs Python
-    private readonly List<(string Call, JsonObject Args)> _asked = [];
-
-    private Calls Calls(Func<string, JsonObject, JsonNode?>? answer = null) => new(_library, new("no-such-python"), (call, args, happened, _) =>
-    {
-        _asked.Add((call, args));
-        happened?.Invoke("progress", Json("""{"done":50,"total":100}"""));
-        return Task.FromResult(answer?.Invoke(call, args));
-    });
+    // ------------------------------------------------------------------ downloads, lights, painting, building
+    private Calls Calls(Downloads? downloads = null, AskAi? ai = null, params LightMake[] makes) => new(_library, new("no-such-python"), _ => { }, downloads, ai, new(_ => { }, makes));
 
     [Fact]
     public void Ffmpeg_is_downloaded_only_when_it_is_not_here_and_only_into_its_own_folder()
     {
-        string exe = Path.Combine(_library.Root, "ffmpeg", "ffmpeg.exe");
+        string exe = Path.Combine(_library.Root, "ffmpeg", "ffmpeg.exe"), served = Path.Combine(_folder, "served");
         Environment.SetEnvironmentVariable("PATH", "");
         Assert.Contains("winget install ffmpeg", Assert.Throws<ThemeException>(() => Calls().Answer("get_ffmpeg", [], (_, _) => { }, default)).Message);
-        File.WriteAllText(Path.Combine(_library.Root, "theme_files.json"),
-            """{"tools":{"ffmpeg":[{"kind":"file","tag":"t","sha256":"x","size":100,"parts":[1],"dest":"..\\..\\Windows\\ffmpeg.exe"},{"kind":"zip","tag":"t","sha256":"x","size":300,"parts":[1],"dest":"../out"}]}}""");
-        Assert.Equal(400, Calls().Answer("ffmpeg", [], (_, _) => { }, default)!["download"]!.GetValue<long>());
-        Assert.Throws<ThemeException>(() => Calls().Answer("get_ffmpeg", [], (_, _) => { }, default));      // it was not in the download
+        void Offer(params JsonObject[] items) => File.WriteAllText(Path.Combine(_library.Root, "theme_files.json"), new JsonObject { ["tools"] = new JsonObject { ["ffmpeg"] = new JsonArray(items) } }.ToJsonString());
+        object? Get(List<string>? seen = null) => Calls(new("x/y", new Uri(served + "/").AbsoluteUri)).Answer("get_ffmpeg", [], (_, data) => seen?.Add(data.ToJsonString()), default)?.GetValue<string>();
+        byte[] empty = Downloading.Zip(("LICENSE", "GPL"));
+        Offer(Downloading.Publish(served, empty, "z", "zip", "../out", 1000));
+        Assert.Equal(empty.Length, Calls().Answer("ffmpeg", [], (_, _) => { }, default)!["download"]!.GetValue<long>());
+        Assert.Contains("was not in the download", Assert.Throws<ThemeException>(() => Get()).Message);
+
+        Offer(Downloading.Publish(served, new byte[300], "a", "file", @"..\..\Windows\other.dll", 1000), Downloading.Publish(served, new byte[100], "b", "file", @"..\..\Windows\ffmpeg.exe", 1000));
         var seen = new List<string>();
-        _asked.Clear();
-        string got = Calls((_, _) => { Directory.CreateDirectory(Path.GetDirectoryName(exe)!); File.WriteAllText(exe, "MZ"); return null; })
-            .Answer("get_ffmpeg", [], (_, data) => seen.Add(data.ToJsonString()), default)!.GetValue<string>();
-        Assert.Equal(exe, got);
-        Assert.Equal(["ffmpeg/ffmpeg.exe", "ffmpeg"], _asked.Select(a => a.Args["item"]!["dest"]!.GetValue<string>()));
-        Assert.Equal(["""{"done":50,"total":400}""", """{"done":150,"total":400}"""], seen);
-        _asked.Clear();
-        Calls().Answer("get_ffmpeg", [], (_, _) => { }, default);          // now it is here
-        Assert.Empty(_asked);
+        Assert.Equal(exe, Get(seen));
+        Assert.Equal(["""{"done":300,"total":400}""", """{"done":400,"total":400}"""], seen);
+        Assert.True(File.Exists(Path.Combine(_library.Root, "ffmpeg", "other.dll")));
+        Directory.Delete(served, recursive: true);
+        Assert.Equal(exe, Get());                                             // now it is here
+    }
+
+    private sealed class NoLights(LightColours colours) : Keeper("none", colours, _ => { }, null)
+    {
+        protected override void Send(LightColours lit, CancellationToken stop) { }
+        protected override bool Failed(Exception problem) => false;
+        protected override void Release() { }
     }
 
     [Fact]
-    public void Python_is_given_the_lights_colours_and_what_to_paint()
+    public void The_lights_are_given_the_themes_colours()
     {
-        Calls().Answer("lights_apply", Json("""{"slug":"aqua"}"""), (_, _) => { }, default);
+        LightColours? given = null;
+        using var calls = Calls(makes: new LightMake("Fake", () => true, () => true, c => { given = c; return new NoLights(c); }));
+        Assert.True(calls.Answer("lights_there", [], (_, _) => { }, default)!.GetValue<bool>());
+        Assert.Equal("on", calls.Answer("lights_apply", Json("""{"slug":"aqua"}"""), (_, _) => { }, default)!["state"]!.GetValue<string>());
         var p = _library.Palette("aqua");
-        Assert.Equal(("light", p.Green.Hex()), (_asked[0].Call, _asked[0].Args["colours"]!["primary"]!.GetValue<string>()));
-        var painted = Calls((_, args) => { File.Copy(_picture, args["out"]!.GetValue<string>()); return null; })
+        Assert.Equal(new LightColours(p.Green, p.GradEnd, p.Colour("BG_2")), given);
+        Assert.Equal("stopped", calls.Answer("lights_stop", [], (_, _) => { }, default)!["makes"]!["Fake"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void A_painted_picture_is_kept_as_large_as_the_backdrop()
+    {
+        using var server = new FakeServer(_ => FakeServer.Json($$"""{"data":[{"b64_json":"{{Convert.ToBase64String(File.ReadAllBytes(_picture))}}"}]}"""));
+        var setup = new AiSetup(new SettingsFile(Path.Combine(_folder, "settings.json"))) { Engine = "openai" };
+        setup.SetKey("openai", "not-a-real-key");
+        var painted = Calls(ai: new(setup) { StandIn = server.Url })
             .Answer("paint", Json($$"""{"prompt":"a sea","name":"Zz Sea","folder":{{JsonValue.Create(_folder).ToJsonString()}}}"""), (_, _) => { }, default)!;
+        Assert.Equal("a sea", server.Body(0)["prompt"]!.GetValue<string>());
         Assert.StartsWith("my-zz-sea-", Path.GetFileName(painted["path"]!.GetValue<string>()));
         Assert.True(painted["enlarged"]!.GetValue<bool>());
-        Assert.False(File.Exists(_asked[^1].Args["out"]!.GetValue<string>()));
+        Assert.Equal((2560, 1440), Picture.SizeOf(painted["path"]!.GetValue<string>()));
     }
 
     [Fact]

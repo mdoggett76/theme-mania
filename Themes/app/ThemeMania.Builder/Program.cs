@@ -6,9 +6,8 @@ using ThemeMania.Builder.Setup;
 namespace ThemeMania.Builder;
 
 /// <summary>
-/// The theme engine but for what is Python: the sounds, backdrops rendered with Blender, and what the app asks of engine_host.py
-/// (the AI, the device lighting, downloads). Build-Theme.ps1 and Setup-Theme.ps1 run this program; the Theme Mania app uses its
-/// classes directly.
+/// The theme engine but for what is Python: the sounds and backdrops rendered with Blender. Build-Theme.ps1 and Setup-Theme.ps1 run
+/// this program; the Theme Mania app uses its classes directly.
 ///
 /// Build steps. The build folder is build\&lt;theme&gt; in the library: the theme's definition is read from themes\&lt;theme&gt;, and
 /// the step's own folder is written in the build folder.
@@ -144,7 +143,7 @@ public static class Program
     private static int Answer(ThemeLibrary library, string name, JsonObject args, Action<string> print)
     {
         var python = Environment.GetEnvironmentVariable("THEME_PYTHON") is { Length: > 0 } packaged ? new Python(packaged, "--run-script") : new Python(OperatingSystem.IsWindows() ? "python" : "python3");
-        var calls = new Calls(library, python, (call, _, _, _) => throw new ThemeException($"{call} is answered by the engine's Python, which only the app runs"));
+        using var calls = new Calls(library, python, print);
         if (!calls.Has(name)) throw new ThemeException($"there is no call named {name}");
         using var stop = new CancellationTokenSource();
         Console.CancelKeyPress += (_, pressed) =>

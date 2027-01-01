@@ -1,9 +1,9 @@
 """Build Setup.exe for Theme Mania.
 
-    python installer/make_package.py            build the app (dotnet) and its engine (PyInstaller), stage the library,
+    python installer/make_package.py            build the app (dotnet) and its Python (PyInstaller), stage the library,
                                                 pack with Velopack
     python installer/make_package.py --check    only check what is staged now against the packaging rules (check_stage)
-    options:  --no-freeze     keep the engine frozen by the last run (the app itself is always built)
+    options:  --no-freeze     keep the Python frozen by the last run (the app itself is always built)
               --out <folder>  build into another folder instead of build/installer (publish_release.py only ever
                               reads build/installer, so nothing built elsewhere can be published)
               --rehearsal     a trial run: needs --out; a theme whose backdrop video is not rendered yet is staged
@@ -23,7 +23,7 @@ theme_files.json as "tools": {"ffmpeg": [item]}, which the app downloads into <l
 LICENCES.txt (written here from each theme's credits) goes into the package.
 
 Staged: the app (app/ThemeMania, C#) with the theme engine ThemeManiaBuilder.exe beside it (app/ThemeMania.Builder, C#)
-and python/ThemeManiaEngine.exe (installer/engine_host.py: the AI, the lighting, downloads, and the sound scripts' Python),
+and python/ThemeManiaEngine.exe (installer/run_script.py: the sound scripts' Python),
 and in library/ Setup-Theme.ps1, engine/, themes/ (definitions), and per built theme only what installing needs.
 The backdrop videos and sounds are NOT packaged (~1.1 GB of 1.2 GB): each is cut into parts
 in build/installer/publish/theme-files/ and described in theme_files.json, and the app downloads them when the item
@@ -118,14 +118,12 @@ def app_icon():
 
 
 def freeze(ico):
-    """the engine: every module of installer/ it uses, and what the engine and theme scripts it runs import"""
+    """the Python that runs the sound scripts, with what the engine and theme scripts import"""
     hidden = ["numpy", "PIL.ImageFilter", "PIL.ImageFont", "PIL.ImageDraw", "PIL.ImageChops", "PIL.ImageOps", "PIL.ImageColor",
               "colorsys", "wave", "zipfile", "xml.dom.minidom", "xml.sax.saxutils", "argparse", "base64", "hashlib",
               "urllib.request", "ssl", "sqlite3", "concurrent.futures", "runpy", "tempfile", "queue", "threading", "contextlib",
               "importlib.util", "uuid", "csv", "http.client", "socket", "ctypes", "ctypes.wintypes", "struct", "configparser",
-              "glob", "winreg",
-              # engine_host.py loads these by name, when they are first needed
-              "assets", "release", "ai_engine", "shared_ai", "rgb_gamesense", "rgb_logitech"]
+              "glob", "winreg"]
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--console", "--name", "ThemeManiaEngine",
            "--distpath", os.path.join(OUT, "dist"), "--workpath", os.path.join(OUT, "work"), "--specpath", OUT,
            "--exclude-module", "tkinter"]
@@ -133,8 +131,7 @@ def freeze(ico):
         cmd += ["--hidden-import", h]
     if ico:
         cmd += ["--icon", ico]
-    cmd += ["--paths", HERE]
-    subprocess.run(cmd + [os.path.join(HERE, "engine_host.py")], check=True)
+    subprocess.run(cmd + [os.path.join(HERE, "run_script.py")], check=True)
 
 
 def publish_app():
@@ -276,6 +273,7 @@ Programs and libraries inside the app
     Avalonia (MIT licence)                         https://avaloniaui.net
     SkiaSharp and HarfBuzzSharp (MIT licence), with Skia (BSD 3-Clause licence) and HarfBuzz (MIT licence)
     ANGLE (BSD 3-Clause licence)                   https://chromium.googlesource.com/angle/angle
+    Anthropic's C# library (Apache-2.0 licence)    https://github.com/anthropics/anthropic-sdk-csharp
     Python 3 (Python Software Foundation Licence)  https://www.python.org
     Pillow (MIT-CMU licence)                       https://python-pillow.github.io
         (the drawing code of ThemeManiaBuilder is made after Pillow's own)

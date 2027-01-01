@@ -11,8 +11,8 @@ the rest. Reactor was the first theme. Aqua is next.
 | `themes\<theme>\theme.jsonc` | Everything theme-specific: name, palette, accent shades, app colours, startup-screen colours, Fences notes. It is JSON with comments |
 | `themes\my-<name>\user_theme.json` | A theme made with the theme creator: its name, five colours and choice of backdrop. Every other colour is worked out from the five |
 | `themes\<theme>\*.py` | The theme's own designed parts. Reactor has `backdrop.py` (animated backdrop) and `sounds.py` (sound scheme) |
-| `app\` | The Theme Mania program (C#, Avalonia): `ThemeMania\`, the theme engine (the definitions and the catalogue made from them, the theme creator, moving backdrops made from a picture, previews, the window artwork and skin, the cursor, the icons, the themes of Edge, Chrome, Firefox, Steam, Directory Opus, VS Code, Notepad++ and Windows Terminal, the lock screen picture and the screensaver, and putting them in place): `ThemeMania.Builder\`, and the tests of both in `ThemeMania.Tests\` |
-| `installer\` | The program's Python side (`engine_host.py` and the modules it uses), and the scripts that package and publish a release |
+| `app\` | The Theme Mania program (C#, Avalonia): `ThemeMania\`, the theme engine (the definitions and the catalogue made from them, the theme creator, moving backdrops made from a picture, previews, the window artwork and skin, the cursor, the icons, the themes of Edge, Chrome, Firefox, Steam, Directory Opus, VS Code, Notepad++ and Windows Terminal, the lock screen picture and the screensaver, and putting them in place, downloads, the AI and the device lights): `ThemeMania.Builder\`, and the tests of both in `ThemeMania.Tests\` |
+| `installer\` | The scripts that package, test and publish a release, and `run_script.py`, which the packaged Python runs the sound scripts with |
 | `shared\` | Inputs for all themes: the SkinStudio template, the extracted app icons with `shortcuts.json`, and the Millennium installer |
 | `build\<theme>\` | Everything `Build-Theme.ps1` makes. Rebuildable at any time |
 | `backups\` | Copies made by `Setup-Theme.ps1` before it changes anything |
@@ -72,19 +72,18 @@ normal (non-Claude-app) shell for that command to reach it.
 ## The program
 
 The window, tray icon, schedule and updates are C# (`app\ThemeMania`), and so is the theme engine, which the program uses
-directly and the setup scripts run as `ThemeManiaBuilder.exe`. What is still Python is the AI, the device lighting and
-downloads (`installer\engine_host.py`, a helper the program starts) and the sounds. The program and the helper exchange one line of JSON per message over the helper's
-standard input and output. In a release the helper is `python\ThemeManiaEngine.exe`, so a PC needs neither Python nor .NET.
+directly and the setup scripts run as `ThemeManiaBuilder.exe`. Downloads, the AI and the device lights are part of it. Only
+the sound scripts are Python: a release carries `python\ThemeManiaEngine.exe` to run them, so a PC needs neither Python
+nor .NET. (Backdrops rendered with Blender are Python too, and are made only on the PC that makes the themes.)
 
 The code shared with the other Mania programs is the submodule `common`: run `git submodule update --init` after cloning.
 Building needs the .NET 10 SDK; running from the repository also needs Python with Pillow and numpy.
 
 ```powershell
 dotnet run --project app\ThemeMania               # the program, on this library
-dotnet test app\ThemeMania.Tests                  # its tests: every window, with a stand-in PC and engine
-python -I installer\test_engine_host.py           # the helper's tests (also the other test_*.py files, here and in engine)
+dotnet test app\ThemeMania.Tests                  # its tests: every window and the engine, with stand-ins for the PC, the AI services and the lights
 python installer\make_package.py                  # a release: see the notes at the top of that file
-python installer\frozen_selftest.py build\installer --no-build    # tests the packaged helper
+python installer\frozen_selftest.py build\installer --no-build    # tests the packaged engine and Python
 ```
 
 ## Checked

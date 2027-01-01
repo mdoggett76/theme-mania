@@ -1,20 +1,20 @@
-"""Self-test of the packaged engine, run BY ThemeManiaEngine.exe from a throw-away copy of the staged package:
+"""Self-test of the package (its Python and the theme engine), run BY ThemeManiaEngine.exe from a throw-away copy of it:
 
     python installer/frozen_selftest.py <out folder> [--no-build]
 
-copies <out folder>\\stage to a temporary folder and runs this same script there with the packaged engine, on the
+copies <out folder>\\stage to a temporary folder and runs this same script there with the packaged Python, on the
 library inside the package. The app itself is tested by app\\ThemeMania.Tests.
 
 NOTHING IS APPLIED TO THE PC, and nothing is downloaded from the internet:
-  - any connection that is not to this PC is refused (and counted as a failure)
+  - any connection this script tries that is not to this PC is refused (and counted as a failure)
   - settings live in a temporary file; the "downloads" come from the parts on this disk through file:// addresses
-  - no light is changed: the lighting modules are only imported
+  - no light is changed and no AI is asked: only their state is read
   - the ffmpeg.exe unpacked from the prepared download is hashed, never run
 
-What it does: imports every module the engine uses from inside the exe; checks every import the engine and theme
-scripts make can be met by the exe; installs theme files and ffmpeg through assets.py from local parts; talks to the
-engine as the app does (--serve); asks ThemeManiaBuilder.exe beside it for colours, a moving picture and a preview, and
-to build a small user theme with the exe as its Python, then deletes it.
+What it does: imports every module the sound scripts may need from inside the exe; checks every import the engine and
+theme scripts make can be met by the exe; asks ThemeManiaBuilder.exe beside it, with the calls the app makes, for
+colours, a moving picture and a preview, for theme files and ffmpeg from local parts, for the AI services and the state
+of the AI and the lights, and to build a small user theme with the exe as its Python, then deletes it.
 """
 import ast
 import hashlib
@@ -30,7 +30,7 @@ import time
 import traceback
 import zipfile
 
-if not getattr(sys, "frozen", False):                 # ordinary Python: make the copy, and run this with the engine there
+if not getattr(sys, "frozen", False):                 # ordinary Python: make the copy, and run this with the Python there
     if len(sys.argv) < 2 or not os.path.isfile(os.path.join(sys.argv[1], "stage", "python", "ThemeManiaEngine.exe")):
         sys.exit("usage: python installer/frozen_selftest.py <out folder of make_package.py> [--no-build]")
     out = os.path.abspath(sys.argv[1])
@@ -80,7 +80,7 @@ PUBLISH = os.path.join(OUT, "publish")
 TMP = tempfile.mkdtemp(prefix="tm_frozen_selftest_")
 os.environ["THEME_MANIA_SETTINGS"] = os.path.join(TMP, "settings.json")       # never the real settings
 os.environ["MANIA_SHARED"] = os.path.join(TMP, "Mania")                       # never the Mania suite's real shared folder
-os.environ["THEME_MANIA_ASSET_BASE"] = "file:///" + PUBLISH.replace("\\", "/").replace(" ", "%20")   # read by assets.py
+os.environ["THEME_MANIA_ASSET_BASE"] = "file:///" + PUBLISH.replace("\\", "/").replace(" ", "%20")   # read by ThemeManiaBuilder
 os.environ.pop("THEME_FFMPEG", None)
 
 # ---------------------------------------------------------------------- no internet
@@ -112,17 +112,16 @@ socket.getaddrinfo = _getaddrinfo
 
 # ---------------------------------------------------------------------- 1. every module, from inside the exe
 section("modules inside the exe")
-APP_MODULES = ["assets", "release", "ai_engine", "shared_ai", "rgb_gamesense", "rgb_logitech"]
-OTHER = ["numpy", "PIL.Image", "PIL.ImageFilter", "PIL.ImageFont", "PIL.ImageDraw", "PIL.ImageChops",
-         "PIL.ImageOps", "PIL.ImageColor", "PIL.PngImagePlugin", "PIL.JpegImagePlugin",
-         "PIL.BmpImagePlugin", "PIL.IcoImagePlugin", "PIL.WebPImagePlugin", "PIL.GifImagePlugin",
-         "colorsys", "wave", "zipfile", "xml.dom.minidom", "xml.sax.saxutils", "xml.etree.ElementTree", "argparse",
-         "base64", "hashlib", "urllib.request", "urllib.parse", "ssl", "sqlite3", "concurrent.futures", "runpy",
-         "tempfile", "queue", "threading", "ctypes", "ctypes.wintypes", "http.client", "socket", "struct",
-         "configparser", "glob", "winreg", "json", "datetime", "dataclasses", "math", "random", "re", "shutil",
-         "subprocess", "io", "time", "uuid", "csv", "fnmatch", "copy", "itertools", "functools", "collections"]
+MODULES = ["numpy", "PIL.Image", "PIL.ImageFilter", "PIL.ImageFont", "PIL.ImageDraw", "PIL.ImageChops",
+           "PIL.ImageOps", "PIL.ImageColor", "PIL.PngImagePlugin", "PIL.JpegImagePlugin",
+           "PIL.BmpImagePlugin", "PIL.IcoImagePlugin", "PIL.WebPImagePlugin", "PIL.GifImagePlugin",
+           "colorsys", "wave", "zipfile", "xml.dom.minidom", "xml.sax.saxutils", "xml.etree.ElementTree", "argparse",
+           "base64", "hashlib", "urllib.request", "urllib.parse", "ssl", "sqlite3", "concurrent.futures", "runpy",
+           "tempfile", "queue", "threading", "ctypes", "ctypes.wintypes", "http.client", "socket", "struct",
+           "configparser", "glob", "winreg", "json", "datetime", "dataclasses", "math", "random", "re", "shutil",
+           "subprocess", "io", "time", "uuid", "csv", "fnmatch", "copy", "itertools", "functools", "collections"]
 inside = os.path.normcase(os.path.join(EXE_DIR, "_internal"))
-for name in APP_MODULES + OTHER:
+for name in MODULES:
     try:
         mod = importlib.import_module(name)
         origin = os.path.normcase(str(getattr(mod, "__file__", "") or ""))
@@ -143,21 +142,6 @@ def imports_of(path):
     return out
 
 
-# every import statement in the app's own source files (anywhere in them: at the top or inside a function)
-NOT_THE_APP = ("make_package.py", "publish_release.py", "frozen_selftest.py")
-app_sources = [f for f in sorted(os.listdir(HERE)) if f.endswith(".py") and not f.startswith("test_") and f not in NOT_THE_APP]
-wanted = {}
-for f in app_sources:
-    for name in imports_of(os.path.join(HERE, f)):
-        wanted.setdefault(name, []).append(f)
-lost = {}
-for name in sorted(wanted):
-    try:
-        importlib.import_module(name)
-    except Exception as e:  # noqa: BLE001
-        lost[name] = f"{e!r} (imported by {', '.join(wanted[name])})"
-check(not lost, f"{len(app_sources)} app source files: all {len(wanted)} modules they import anywhere are in the exe",
-      "; ".join(f"{k}: {v}" for k, v in lost.items()))
 import ssl                                             # noqa: E402
 attempt("ssl can make a context (certificates load)", lambda: check(ssl.create_default_context() is not None,
                                                                     "ssl can make a context (certificates load)"))
@@ -233,16 +217,14 @@ def drawing():
 
 attempt("the theme engine answers", drawing)
 
-# ---------------------------------------------------------------------- 4. theme files and ffmpeg through assets.py
+# ---------------------------------------------------------------------- 4. theme files and ffmpeg
 section("downloads, from the parts on this disk (file://)")
-import assets                                          # noqa: E402
-
-check(assets.TEST_BASE.startswith("file:///"), "assets.py is pointed at the local parts, not GitHub", assets.TEST_BASE)
 FILES = json.load(open(os.path.join(LIBRARY, "theme_files.json"), encoding="utf-8"))
 
 
 def sha(path):
-    return assets.sha256_file(path)
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def theme_downloads():
@@ -251,18 +233,18 @@ def theme_downloads():
         if slug == "tools":
             continue
         item = parts["Sounds"][0]
-        bdir = os.path.join(TMP, "lib", "build", slug)
-        assets.install_item("nobody/nothing", bdir, item)
-        if not (assets.item_present(bdir, item) and os.path.exists(os.path.join(bdir, "sounds", "scheme.json"))):
-            check(False, f"{slug}: sounds unpack and are recognised")
+        folder = os.path.join(LIBRARY, "build", slug, "sounds")
+        engine("download", slug=slug, item=item)
+        with open(os.path.join(folder, ".package"), encoding="utf-8") as f:
+            if f.read() != item["sha256"] or not os.path.exists(os.path.join(folder, "scheme.json")):
+                check(False, f"{slug}: sounds unpack and are marked")
         n += 1
-    check(True, f"{n} themes: the sounds download, unpack and are recognised as present")
+    check(True, f"{n} themes: the sounds download, unpack and are marked")
     for slug in ("jurassic", "eclipse"):
         item = FILES[slug]["DeskScapes"][0]
-        bdir = os.path.join(TMP, "lib", "build", slug)
-        assets.install_item("nobody/nothing", bdir, item)
-        dest = os.path.join(bdir, item["dest"])
-        check(sha(dest) == item["sha256"] and assets.item_present(bdir, FILES[slug]["Screensaver"][0]),
+        engine("download", slug=slug, item=item)
+        dest = os.path.join(LIBRARY, "build", slug, item["dest"])
+        check(sha(dest) == item["sha256"] and FILES[slug]["Screensaver"][0]["dest"] == item["dest"],
               f"{slug}: the backdrop video ({item['size'] / 1e6:.0f} MB) arrives whole, and serves the screensaver too")
         os.remove(dest)
 
@@ -274,18 +256,22 @@ def ffmpeg_download():
     items = FILES["tools"]["ffmpeg"]
     if not check(len(items) == 1 and items[0]["kind"] == "zip" and items[0]["dest"] == "ffmpeg", "theme_files.json has ffmpeg as one zip"):
         return
-    lib = os.path.join(TMP, "ffmpeg_lib")
-    os.makedirs(lib)
-    seen = []
-    assets.install_item("nobody/nothing", lib, items[0], lambda d, t: seen.append((d, t)))
-    exe = os.path.join(lib, "ffmpeg", "ffmpeg.exe")
+    seen, path = [], os.environ["PATH"]
+    os.environ["PATH"] = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")      # as on a PC without ffmpeg
+    try:
+        exe = engine("get_ffmpeg", lambda line: seen.append(json.loads(line[len("progress "):])) if line.startswith("progress ") else None)
+    finally:
+        os.environ["PATH"] = path
+    lib = os.path.join(LIBRARY, "ffmpeg")
+    if not check(os.path.normcase(exe) == os.path.normcase(os.path.join(lib, "ffmpeg.exe")), "ffmpeg is put in the library's own folder", exe):
+        return
     with zipfile.ZipFile(os.path.join(SRC_LIB, "shared", "tools", "ffmpeg", "ffmpeg.zip")) as z:
         want = hashlib.sha256(z.read("ffmpeg.exe")).hexdigest()
     check(sha(exe) == want, "the unpacked ffmpeg.exe is byte for byte the one in the prepared zip (hashed, not run)")
-    check(all(os.path.exists(os.path.join(lib, "ffmpeg", f)) for f in ("LICENSE", "README.txt", "SOURCE.txt")),
+    check(all(os.path.exists(os.path.join(lib, f)) for f in ("LICENSE", "README.txt", "SOURCE.txt")),
           "FFmpeg's licence text, README and source note arrive beside it")
-    check(seen and seen[-1][0] == seen[-1][1] == items[0]["size"], "progress is reported up to the full size")
-    check(not os.path.exists(os.path.join(lib, ".downloads", "ffmpeg.zip")), "the downloaded zip is removed after unpacking")
+    check(seen and seen[-1]["done"] == seen[-1]["total"] == items[0]["size"], "progress is reported up to the full size")
+    check(not os.path.exists(os.path.join(LIBRARY, ".downloads", "ffmpeg.zip")), "the downloaded zip is removed after unpacking")
     shutil.rmtree(lib, ignore_errors=True)
 
 
@@ -294,28 +280,22 @@ if "tools" in FILES:
 else:
     print("  (no tools/ffmpeg entry in this package: not tested)")
 
-# ---------------------------------------------------------------------- 5. the engine as the app uses it
-section("the engine, spoken to as the app does (--serve)")
+# ---------------------------------------------------------------------- 5. the AI and the lights, as far as can be asked
+section("the AI and the lights")
 
 
-def talk():
-    p = subprocess.Popen([sys.executable, "--serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-
-    def ask(number, call, **args):
-        p.stdin.write(json.dumps(dict(id=number, call=call, args=args)).encode("utf-8") + b"\n")
-        p.stdin.flush()
-        while True:
-            m_ = json.loads(p.stdout.readline())
-            if "event" not in m_:
-                return m_.get("result", m_)
-    hello = ask(1, "hello")
-    check(len(hello["providers"]) > 3 and hello["protocol"] == 1, "it says which AI services there are")
-    check(isinstance(ask(4, "ai_state"), dict), "it knows the state of the AI")
-    p.stdin.close()
-    check(p.wait(30) == 0, "it ends when the app goes")
+def services():
+    check(len(engine("hello")["providers"]) > 3, "it says which AI services there are")
+    state = engine("ai_state")
+    check((state["engine"], state["ready"]) == ("ollama", True), "it knows the state of the AI", str(state))
+    engine("save_ai_settings", services={"openai": {"key": "not-a-real-key", "model": "m"}})
+    check(engine("ai_settings")["services"]["openai"]["key"] == "not-a-real-key", "an API key is read back")
+    with open(os.path.join(TMP, "settings.json"), encoding="utf-8") as f:
+        check("dpapi:" in f.read(), "and is kept encrypted")
+    check(engine("lights_state")["state"] == "stopped", "it knows the state of the lights")
 
 
-attempt("the engine answers", talk)
+attempt("the AI and the lights answer", services)
 
 # ---------------------------------------------------------------------- 6. a user theme, built by the exe
 NAME = "Zz Frozen Selftest"

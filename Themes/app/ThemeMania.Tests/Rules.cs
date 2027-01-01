@@ -171,7 +171,7 @@ public sealed class EngineTalk : IDisposable
         foreach (var name in new[] { "BG_0", "BG_1", "BG_2", "BG_3", "BG_4", "GREEN", "GREEN_HI", "GRAD_END", "TEXT", "TEXT_2", "TITLE_TEXT", "TEXT_ON_RED", "TEXT_ON_GREEN", "LINE",
                      "LINE_DIM", "RED", "SKIN_SELECTION", "PREVIEW_BG" }) _ = palette[name];
         Assert.True((await Assert.ThrowsAsync<EngineException>(() => engine.Ask("check_name", new { name = "?" }))).IsPlain);
-        Assert.Equal("other", (await Assert.ThrowsAsync<EngineException>(() => engine.Ask("no_such_call"))).Kind);          // whether or not there is a Python here
+        Assert.Equal("other", (await Assert.ThrowsAsync<EngineException>(() => engine.Ask("no_such_call"))).Kind);
 
         // a loop that plays until it is stopped
         var picture = Path.Combine(_folder, "p.png");
@@ -182,10 +182,6 @@ public sealed class EngineTalk : IDisposable
             (name, _) => { if (name == "frame" && Interlocked.Increment(ref frames) == 3) stop.Cancel(); }, stop.Token));
         Assert.True(frames >= 3);
 
-        // what Python answers, where there is one with the packages it needs
-        JsonNode hello;
-        try { hello = (await engine.Ask("hello"))!; }
-        catch (EngineException e) when (e.Kind == "other") { return; }
-        Assert.NotEmpty(hello["providers"]!.AsArray());
+        Assert.NotEmpty((await engine.Ask("hello"))!["providers"]!.AsArray());
     }
 }
