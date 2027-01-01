@@ -12,9 +12,9 @@ namespace ThemeMania.Builder.Art;
 /// </summary>
 public sealed class Artwork(Palette p) : IStep
 {
-    public const double InactiveFade = 0.5;      // how strong the accents of a window that is not in use are
+    private const double InactiveFade = 0.5;      // how strong the accents of a window that is not in use are
     private const double InactiveSign = 0.35;    // how far its buttons' signs fade towards the title bar
-    private const int InactiveEdge = 85;         // how solid its side borders are
+    public const int ActiveEdge = 170, InactiveEdge = 85;      // how solid the side borders are
     private const double Stroke = 1.6;           // the signs' stroke
     private static readonly Rgba White = Rgba.White;
 
@@ -36,7 +36,8 @@ public sealed class Artwork(Palette p) : IStep
         say($"{count} images in {folder}");
     }
 
-    private delegate void Keep(string group, string name, Layer picture);
+    /// <summary>What is done with a finished picture.</summary>
+    public delegate void Keep(string group, string name, Layer picture);
 
     private IEnumerable<Action> Groups(double scale, Keep keep) =>
         new Action<double, Keep>[] { CaptionButtons, TitleBar, FrameEdges, Taskbar, TaskButtons, StartButton, StartMenu, PushButton, CheckAndRadio, Scrollbar, Progress, Tabs, Menus, TextBox }
@@ -133,7 +134,7 @@ public sealed class Artwork(Palette p) : IStep
         foreach (bool active in new[] { true, false })
         {
             string tag = active ? "active" : "inactive";
-            Rgba left = p.Green.With(active ? 170 : InactiveEdge), right = p.GradEnd.With(active ? 170 : InactiveEdge);
+            Rgba left = p.Green.With(active ? ActiveEdge : InactiveEdge), right = p.GradEnd.With(active ? ActiveEdge : InactiveEdge);
             foreach (var (name, x, colour) in new[] { ("left", 0, left), ("right", B - 1, right) })
             {
                 var side = New(B, L, scale);
@@ -321,7 +322,7 @@ public sealed class Artwork(Palette p) : IStep
         }
     }
 
-    private void CheckAndRadio(double scale, Keep keep)
+    public void CheckAndRadio(double scale, Keep keep)
     {
         const int S = 16;
         foreach (var (kind, value) in new[] { ("check", "off"), ("check", "on"), ("check", "mixed"), ("radio", "off"), ("radio", "on") })

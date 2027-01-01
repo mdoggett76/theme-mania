@@ -73,7 +73,17 @@ public sealed class Palette
     public Rgb TitleTextInactive => Colour("TITLE_TEXT_INACTIVE");
     public Rgb UiText => Colour("UI_TEXT");
 
+    // the WindowBlinds skin
+    public Rgb Accent => Colour("ACCENT");
     public Rgb SkinSelection => Colour("SKIN_SELECTION");
+    public Rgb SkinDisabledText => Colour("SKIN_DISABLED_TEXT");
+    public Rgb ProgressSheen => Colour("PROGRESS_SHEEN");
+    public Rgb PreviewBg => Colour("PREVIEW_BG");
+    public string SkinNotes => Words("SKIN_NOTES");
+    public string SkinCategory => Words("SKIN_CATEGORY");
+
+    /// <summary>The theme's name as it is written large: on the skin's loading panel and in the backdrop.</summary>
+    public string Wordmark => _values["WORDMARK"]?.GetValue<string>() ?? Name.ToUpperInvariant();
     public Rgb ScrollThumb => Colour("SCROLL_THUMB");
 
     // the Windows taskbar, and the title bar's buttons
