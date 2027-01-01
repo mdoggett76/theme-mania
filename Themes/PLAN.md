@@ -492,6 +492,9 @@ Each part replaces its Python in the same change, so nothing is kept twice.
 
 Version 3.1.0 (1 Jan 2027) is the first release with all five parts.
 
+Version 3.2.0 (1 Jan 2027) adds the AI, device lights and downloads in C#, the suite's shared update check, and the
+setting for when the screensaver starts.
+
 ## After stage 4: the AI, the device lights and downloads in C#
 
 - Done 1 Jan 2027, not released yet. They are in `ThemeMania.Builder`: `Asking\` (the AI), `Lighting\` (SteelSeries and
