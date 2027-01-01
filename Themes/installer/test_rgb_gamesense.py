@@ -133,18 +133,18 @@ class Colours(unittest.TestCase):
         with self.assertRaises(ValueError):
             g.colours_from(dict(primary="#fff"))
 
-    def test_every_library_theme_reads(self):
-        slugs = g.theme_slugs()
-        self.assertIn("mountains", slugs)
-        for slug in slugs:
-            c = g.colours_from(slug)
-            self.assertEqual(set(c), {"primary", "secondary", "surface"}, slug)
-            for v in c.values():
-                self.assertTrue(len(v) == 3 and all(isinstance(x, int) and 0 <= x <= 255 for x in v), slug)
-        self.assertEqual(g.theme_colours("mountains")["primary"], (236, 243, 252))
-        for bad in ("no-such-theme", "..", "../themes/aqua", ""):
-            with self.assertRaises(ValueError):
-                g.theme_colours(bad)
+    def test_a_built_themes_colours_are_read(self):
+        with tempfile.TemporaryDirectory() as library:
+            folder = os.path.join(library, "build", "mountains")
+            os.makedirs(folder)
+            os.makedirs(os.path.join(library, "build", "installer"))
+            with open(os.path.join(folder, "palette.json"), "w", encoding="utf-8") as f:
+                json.dump({"format": 1, "slug": "mountains", "values": {"GREEN": [236, 243, 252], "GRAD_END": [1, 2, 3], "BG_2": [4, 5, 6]}}, f)
+            self.assertEqual(g.theme_slugs(library), ["mountains"])
+            self.assertEqual(g.colours_from("mountains", library), dict(primary=(236, 243, 252), secondary=(1, 2, 3), surface=(4, 5, 6)))
+            for bad in ("no-such-theme", "..", "../build/mountains", ""):
+                with self.assertRaises(ValueError):
+                    g.theme_colours(bad, library)
 
     def test_led_colours_are_dimmed(self):
         led = g.led_colours(g.colours_from(COLOURS), 0.5)

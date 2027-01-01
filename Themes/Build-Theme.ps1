@@ -12,17 +12,20 @@
            its still. The screensaver step also compiles the shared shared\screensaver\ThemeMania.scr when its
            source is newer, with the C# compiler that is part of Windows.)
 
-  Needs Python 3 with Pillow and numpy (python -m pip install pillow numpy), the .NET 10 SDK (all steps
-  but info, backdrop and sounds are C#, in app\ThemeMania.Builder) and, for the videos, ffmpeg.
+  Needs the .NET 10 SDK (the engine is C#, in app\ThemeMania.Builder), ffmpeg for the videos, and Python 3 with
+  Pillow and numpy (python -m pip install pillow numpy) for the sounds and for backdrops rendered with Blender.
+  A theme made with the theme creator (my-...) gets its backdrop from its own picture or video, with no Blender.
   Then install with Setup-Theme.ps1.
 #>
 param([Parameter(Mandatory)][string]$Theme, [switch]$Render, [string[]]$Only)
 $ErrorActionPreference = 'Stop'
 $Lib = $PSScriptRoot
 $slug = $Theme.ToLower()
-if (-not (Test-Path (Join-Path $Lib "themes\$slug\theme.py"))) {
-  $ready = (Get-ChildItem (Join-Path $Lib 'themes') -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'theme.py') }).Name
-  $planned = (Get-ChildItem (Join-Path $Lib 'themes') -Directory | Where-Object { -not (Test-Path (Join-Path $_.FullName 'theme.py')) -and (Test-Path (Join-Path $_.FullName 'BRIEF.md')) }).Name
+function Test-Definition($folder) { (Test-Path (Join-Path $folder 'theme.jsonc')) -or (Test-Path (Join-Path $folder 'user_theme.json')) }
+$mine = Test-Path (Join-Path $Lib "themes\$slug\user_theme.json")          # made with the theme creator
+if (-not (Test-Definition (Join-Path $Lib "themes\$slug"))) {
+  $ready = (Get-ChildItem (Join-Path $Lib 'themes') -Directory | Where-Object { Test-Definition $_.FullName }).Name
+  $planned = (Get-ChildItem (Join-Path $Lib 'themes') -Directory | Where-Object { -not (Test-Definition $_.FullName) -and (Test-Path (Join-Path $_.FullName 'BRIEF.md')) }).Name
   throw "No theme '$Theme'. Themes: $($ready -join ', ')$(if ($planned) { ".  Planned (brief only, no palette yet): $($planned -join ', ')" })"
 }
 if ($Only) { $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ }) }
@@ -51,17 +54,16 @@ function Show($lines) {                         # the last 2 lines, plus any WAR
   $tail | Out-Host
 }
 function Py { Show @(RunPy @args) }
-function Cs($step) {                            # a step that is C#. It reads palette.json, which the info step writes
-  if (Test-PaletteOld) {
-    Py (Join-Path $Lib 'engine\theme.py') palette
-    if ($LASTEXITCODE) { return }
-  }
+function Cs($step) {
   $exe = Get-Builder
-  Show @(& $exe $step $out)
+  Show @(& $exe $step $out @args)
 }
 
-Step info 'theme facts for the setup scripts' { Py (Join-Path $Lib 'engine\theme.py') }
+Step info 'theme facts for the setup scripts' { Cs info }
 Step backdrop 'animated backdrop' {
+  if ($mine) { if ($Render) { Cs backdrop --render } else { Cs backdrop }; return }
+  Cs info                                      # Python reads the theme's colours from palette.json, which this writes
+  if ($LASTEXITCODE) { return }
   Py (Script 'backdrop.py') stills
   $video = Join-Path $out "backdrop\$((Get-Content (Join-Path $out 'theme.json') -Raw | ConvertFrom-Json).backdropFile)"
   if ($Render -or -not (Test-Path $video)) {
@@ -77,7 +79,13 @@ Step icons 'icons: system icons, app tiles, recoloured app icons' {
   # Setup-Theme.ps1 collects them, and makes these two sets itself then
   Cs icons
 }
-Step sounds 'sound scheme' { Py (Script 'sounds.py') }
+Step sounds 'sound scheme' {
+  Cs info
+  $sounds = Script 'sounds.py'
+  if ($mine -and -not $LASTEXITCODE) { $sounds = & (Get-Builder) sound-script $out; if ($LASTEXITCODE) { $sounds | Out-Host } }
+  if ($LASTEXITCODE) { return }
+  Py $sounds
+}
 Step edge 'Edge theme' { Cs edge }
 Step opus 'Directory Opus theme' { Cs opus }
 Step chrome 'Chrome theme' { Cs chrome }

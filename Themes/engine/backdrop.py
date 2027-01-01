@@ -21,11 +21,9 @@ def run(*args):
 
 
 def frames_per_loop():
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("t", os.path.join(LIB, "themes", SLUG, "theme.py"))
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return int(getattr(m, "BACKDROP_FRAMES", 1200))
+    sys.path.insert(0, HERE)
+    import theme
+    return int(getattr(theme.T, "BACKDROP_FRAMES", 1200))
 
 
 def stills():

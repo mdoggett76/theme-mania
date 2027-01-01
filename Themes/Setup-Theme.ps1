@@ -60,9 +60,7 @@ $ThemeName = $T.name
 # ---------- -Check: what is installed and ready, as JSON (changes nothing) ----------
 if ($Check) {
   $pf86 = ${env:ProgramFiles(x86)}
-  $py = [bool]$env:THEME_PYTHON
-  if (-not $py) { try { & python -I -c "import PIL" 2>$null; $py = ($LASTEXITCODE -eq 0) } catch { } }
-  $cs = Test-Builder                            # the C# half of the engine: most app themes need only this
+  $cs = Test-Builder                            # the theme engine: most parts need it
   $csNote = 'Needs the Theme Mania app (ThemeManiaBuilder.exe)'
   function Proc($n) { [bool](Get-Process -Name $n -ErrorAction SilentlyContinue) }
   $rows = New-Object System.Collections.Generic.List[object]
@@ -82,8 +80,7 @@ if ($Check) {
   Row 'Sounds' 'Sound scheme' $true $true ''
   $wtInst = [bool](Get-AppxPackage -Name Microsoft.WindowsTerminal -ErrorAction SilentlyContinue)
   $wtCfg = Test-Path "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
-  $palette = $py -or (Test-Path (Join-Path $Build 'palette.json'))
-  Row 'Terminal' 'Windows Terminal' $wtInst ($wtCfg -and $cs -and $palette) $(if (-not $wtInst) { 'Install Windows Terminal' } elseif (-not $wtCfg) { 'Open Windows Terminal once first' } elseif (-not $cs) { $csNote } elseif (-not $palette) { 'Needs Python with Pillow' } else { '' })
+  Row 'Terminal' 'Windows Terminal' $wtInst ($wtCfg -and $cs) $(if (-not $wtInst) { 'Install Windows Terminal' } elseif (-not $wtCfg) { 'Open Windows Terminal once first' } elseif (-not $cs) { $csNote } else { '' })
   # the prompt line (Set-ThemePrompt) needs PowerShell to load its profile: say now where its execution policy blocks that
   $promptBlocked = @()
   if ($wtInst) { foreach ($x in @(@('Windows PowerShell', 'powershell.exe'), @('PowerShell 7', 'pwsh.exe'))) {
@@ -96,7 +93,7 @@ if ($Check) {
   if (-not $st) { try { $st = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction Stop).SteamPath -replace '/', '\' } catch { $st = 'D:\Steam' } }
   $stInst = Test-Path ([IO.Path]::Combine($st, 'steamui\css'))
   $mil = Test-Path ([IO.Path]::Combine($st, 'millennium'))
-  Row 'Steam' 'Steam (Millennium)' $stInst ($mil -and $cs -and $palette) $(if (-not $stInst) { 'Install Steam' } elseif (-not $mil) { 'Install the Millennium add-on' } elseif (-not $cs) { $csNote } elseif (-not $palette) { 'Needs Python with Pillow' } elseif (Proc 'steam') { 'Steam closes and restarts' } else { '' })
+  Row 'Steam' 'Steam (Millennium)' $stInst ($mil -and $cs) $(if (-not $stInst) { 'Install Steam' } elseif (-not $mil) { 'Install the Millennium add-on' } elseif (-not $cs) { $csNote } elseif (Proc 'steam') { 'Steam closes and restarts' } else { '' })
   $edge = (Test-Path "$pf86\Microsoft\Edge\Application\msedge.exe") -or (Test-Path "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
   Row 'Edge' 'Microsoft Edge' $edge $true $(if (-not $edge) { 'Install Microsoft Edge' } else { 'Edge restarts to load the theme' })
   $dop = Test-Path (Join-Path $env:ProgramFiles 'GPSoftware\Directory Opus\dopus.exe')
@@ -162,18 +159,12 @@ function Backup($path) {
 function Result($part, $status, $note) {
   if ($DryRun -and $status -eq 'done') { $status = 'would apply' }
   $Results.Add([pscustomobject]@{ Part = $part; Status = $status; Note = $note }) }
-function Py {                                     # the installer app sets THEME_PYTHON to its own runner (no Python needed)
-  if ($env:THEME_PYTHON) { & $env:THEME_PYTHON --run-script @args } else { & python -I @args }
-  if ($LASTEXITCODE -ne 0) { throw "python $($args -join ' ') failed (exit $LASTEXITCODE)" }
-}
-function Cs {                                     # the C# half of the engine (engine\Builder.ps1)
+function Cs {                                     # the theme engine (engine\Builder.ps1)
   $exe = Get-Builder
   & $exe @args
   if ($LASTEXITCODE -ne 0) { throw "ThemeManiaBuilder $($args -join ' ') failed (exit $LASTEXITCODE)" }
 }
-function Test-Palette { $havePython -or (Test-Path (Join-Path $Build 'palette.json')) }     # can the theme's colours be read?
-function Update-Palette { if ($havePython -and (Test-PaletteOld)) { Py (Join-Path $Engine 'theme.py') palette | Out-Null } }
-function Installer($part, [string[]]$more) {      # one part put in place by the C# half: says what it does, gives its RESULT line
+function Installer($part, [string[]]$more) {      # one part put in place by the theme engine: says what it does, gives its RESULT line
   $a = @('install', $part, '--library', $Lib, '--theme', $slug) + @($more)
   if ($DryRun) { $a += '--dry-run' }
   $r = $null
@@ -247,13 +238,8 @@ Say "Theme build: $Build"
 if (-not $DryRun) { Say "Backups: $BackupDir" }
 
 # ---------- prerequisites ----------
-$havePython = $false
-if ($env:THEME_PYTHON) { $havePython = $true; Say "Python: the installer's built-in runner" }
-else { try { $v = & python -I -c "import PIL, sys; print(sys.version.split()[0], PIL.__version__)" 2>$null; if ($LASTEXITCODE -eq 0) { $havePython = $true; Say "Python $v (with Pillow)" } } catch { } }
-if (-not $havePython) {
-  Say 'Python 3 with Pillow not found. The theme of the Mania suite needs it:' 'Yellow'
-  Say '    winget install Python.Python.3.12   then   python -m pip install pillow numpy' 'Yellow'
-}
+$haveBuilder = Test-Builder
+if (-not $haveBuilder) { Say 'The theme engine (ThemeManiaBuilder.exe) was not found: it comes with the Theme Mania app, or is made here with the .NET 10 SDK. Most app themes need it.' 'Yellow' }
 foreach ($p in "$ThemeName.wba", "$ThemeName.CursorFX", 'icons\out\system', 'edge_theme') {   # backdrop, sounds, startup video: checked by their parts (the packaged installer downloads them)
   if (-not (Test-Path (Join-Path $Build $p))) { Say "Missing build\$slug\$p - run Build-Theme.ps1 -Theme $slug first." 'Red' }
 }
@@ -261,8 +247,8 @@ foreach ($p in "$ThemeName.wba", "$ThemeName.CursorFX", 'icons\out\system', 'edg
 # ---------- the Mania suite ----------
 # Retro Mania and System Mania read the themes from the catalogue, and when their own theme setting says to follow
 # Theme Mania they wear the suite's theme. It is set whenever a run changes how Windows itself looks.
-if ($havePython -and ((Want 'WindowBlinds') -or (Want 'Accent') -or (Want 'DeskScapes'))) {
-  try { Act "write the theme catalogue and make $ThemeName the Mania suite's theme" { Py (Join-Path $Engine 'catalogue.py') --suite-theme $slug | Out-Null } }
+if ($haveBuilder -and ((Want 'WindowBlinds') -or (Want 'Accent') -or (Want 'DeskScapes'))) {
+  try { Act "write the theme catalogue and make $ThemeName the Mania suite's theme" { Cs catalogue $Lib --suite-theme $slug | Out-Null } }
   catch { Say "    The Mania suite's theme was not set: $($_.Exception.Message)" 'Yellow' }
 }
 
@@ -406,7 +392,6 @@ Part 'Icons' {
       & (Join-Path $Engine 'extract_icons.ps1') -Out $mi | Select-Object -First 1 | Out-Host
     }
     Act "make $ThemeName versions of this PC's app icons" {
-      Update-Palette
       Cs app-icons $Build | Out-Host
     }
   }
@@ -526,12 +511,10 @@ Part 'Terminal' {
   $promptNote = Set-ThemePrompt
   $wt ="$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
   if (-not (Test-Path $wt)) { Result 'Terminal' 'skipped' "open Windows Terminal once first so it creates its settings; $promptNote"; return }
-  if (-not (Test-Palette)) { Result 'Terminal' 'skipped' "needs Python + Pillow; $promptNote"; return }
   $out = Join-Path $Build 'wt\settings.json'
   Backup $wt
   Act "add the $ThemeName colour scheme and theme to Windows Terminal (keeps your profiles)" {
     New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
-    Update-Palette
     Cs terminal $Build $wt $out | Out-Null
     Copy-Item $out $wt -Force
   }
@@ -549,7 +532,6 @@ Part 'Steam' {
     $Manual.Add("Steam: install Millennium with $Lib\shared\downloads\millennium\MillenniumInstaller-Windows.exe (start Steam once afterwards), then run  -Only Steam  again.")
     return
   }
-  if (-not (Test-Palette)) { Result 'Steam' 'skipped' 'needs Python + Pillow'; return }
   $steamExe = [IO.Path]::Combine($Steam, 'steam.exe')
   $steamWasOpen = [bool](Running 'steam')
   if (-not (Close-App 'Steam' @('steam', 'steamwebhelper') { Start-AsUser $steamExe '-shutdown' } 'It has to close while its theme is built (if a game or download is running, answer n).')) {
@@ -558,7 +540,6 @@ Part 'Steam' {
     return
   }
   Act "build the $ThemeName Steam theme from this Steam version into $Steam\millennium\themes\$ThemeName" {
-    Update-Palette
     Cs steam $Build $Steam | Select-Object -Last 1 | Out-Host
   }
   $cfg = ([IO.Path]::Combine($Steam, 'millennium\config\config.json'))

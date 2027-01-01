@@ -48,7 +48,7 @@ What is known and what is assumed is set out beside each constant below. Standar
 and their brightness are rgb_gamesense's (colours_from, led_colours), so both makes of device match.
 
 Used from the app
-    keeper = rgb_logitech.apply("mountains")       # or a theme_maker Palette, seeds, or three colours
+    keeper = rgb_logitech.apply("mountains")       # or a palette, seeds, or three colours
     rgb_logitech.apply("lava")                     # theme changed: the same Keeper carries on with new colours
     rgb_logitech.stop()                            # on exit: the user's own G HUB lighting comes back
 """
@@ -414,7 +414,7 @@ _keeper_lock = threading.Lock()
 def apply(palette_or_colours, *, running=True, **options):
     """Light the Logitech devices in a theme's colours and keep them so. Returns the Keeper.
 
-    palette_or_colours   a theme slug, a theme_maker Palette, seeds, or three colours (see colours_from)
+    palette_or_colours   a theme slug, a palette, seeds, or three colours (see colours_from)
     running              True (default): start, or carry on with, the background Keeper.
                          A callable: the same, and the Keeper stops by itself once it returns False.
                          False: send once and hold the lights, sending nothing again, until stop() or the end

@@ -15,7 +15,7 @@ Needs Blender (BLENDER env var, default the portable 5.3.1 in D:\\Tools\\Blender
 avoids Blender's render/driver deadlock. Aqua's backdrop predates this and still uses its own copy
 (themes/aqua/blender/render.py); move it over when it's next rebuilt.
 """
-import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -40,27 +40,25 @@ def run(args, **kw):
     return subprocess.run(args, check=True, **kw)
 
 
-def theme_module(slug):
-    p = os.path.join(LIB, "themes", slug, "theme.py")
-    if not os.path.exists(p):
-        return None
-    spec = importlib.util.spec_from_file_location("t", p)
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
+def values(slug):
+    """Every name and colour of the theme, which ThemeManiaBuilder writes (Build-Theme.ps1 -Theme <slug> -Only info)."""
+    path = os.path.join(LIB, "build", slug, "palette.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["values"]
 
 
 def name_of(slug):
-    m = theme_module(slug)
-    return m.NAME if m else slug.capitalize()
+    return values(slug).get("NAME", slug.capitalize())
 
 
 def main(argv):
     global N, STILLS
     slug, cmd, rest = argv[0].lower(), argv[1], argv[2:]
-    m = theme_module(slug)                                   # a theme may set its own loop length (BACKDROP_FRAMES)
-    if "BACKDROP_FRAMES" not in os.environ and m is not None and hasattr(m, "BACKDROP_FRAMES"):
-        N = int(m.BACKDROP_FRAMES)
+    frames = values(slug).get("BACKDROP_FRAMES")             # a theme may set its own loop length
+    if "BACKDROP_FRAMES" not in os.environ and frames:
+        N = int(frames)
         STILLS = (0, N // 4, N // 2)
     scene_py = os.path.join(LIB, "themes", slug, "blender", "scene.py")
     work = os.path.join(LIB, "build", slug, "blender")

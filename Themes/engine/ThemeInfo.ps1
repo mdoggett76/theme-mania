@@ -1,5 +1,5 @@
 # Shared by the engine's PowerShell scripts: facts about a theme, from build\<theme>\theme.json
-# (written by  python engine\theme.py  with THEME set; Build-Theme.ps1 does this).
+# (written by Build-Theme.ps1's info step).
 function Get-ThemeInfo([Parameter(Mandatory)][string]$Theme) {
   $lib = Split-Path $PSScriptRoot -Parent
   $f = Join-Path $lib "build\$($Theme.ToLower())\theme.json"

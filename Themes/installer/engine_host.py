@@ -1,20 +1,20 @@
-"""Theme Mania's engine: the Python side of the app, with no window of its own.
+"""The Python side of Theme Mania, with no window of its own: the AI, the device lighting, downloads, and running scripts.
 
-The app itself is C# (app/ThemeMania). It carries this program as python\\ThemeManiaEngine.exe, so the PC needs no
+The app and the theme engine are C# (app/ThemeMania, app/ThemeMania.Builder). The app carries this program as python\\ThemeManiaEngine.exe, so the PC needs no
 Python, and uses it in two ways:
 
-    ThemeManiaEngine.exe --run-script <script.py> [args...]     the engine's Python for Setup-Theme.ps1, Build-Theme.ps1
-    ThemeManiaEngine.exe -c <code> [args...]                    and the theme scripts (THEME_PYTHON names this exe)
+    ThemeManiaEngine.exe --run-script <script.py> [args...]     the Python for the sound scripts and Setup-Theme.ps1
+    ThemeManiaEngine.exe -c <code> [args...]                    (THEME_PYTHON names this exe)
     ThemeManiaEngine.exe --serve                                the helper the app talks to while it is open
 
 --serve reads one JSON object a line from standard input and writes one a line to standard output:
 
-    app     {"id": 7, "call": "seeds_from_picture", "args": {"path": "C:\\\\a.png"}}
+    app     {"id": 7, "call": "ai_check", "args": {...}}
     engine  {"id": 7, "event": "progress", "data": {...}}       any number of these while the call runs
             {"id": 7, "result": ...}                            or {"id": 7, "error": {"kind", "message"}}
     app     {"cancel": 7}                                       asks a call that can be stopped to stop
 
-Each call runs on a thread of its own, so a long build never holds up a picture. An error's kind says whether its
+Each call runs on a thread of its own, so a slow answer never holds up another. An error's kind says whether its
 message is plain English meant for the user ("theme", "ai", "cancelled") or something unexpected ("other"). Whatever
 the modules print goes to standard error, which the app writes to its log. When standard input closes (the app has
 gone, however it went), the lights are given back, the Ollama started here is stopped, and the engine ends.
@@ -47,14 +47,10 @@ if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[1] in ("--run-scrip
         sys.exit(_e.code)
     sys.exit(0)
 
-import base64                                                    # noqa: E402
 import contextlib                                                # noqa: E402
-import datetime                                                  # noqa: E402
 import importlib                                                 # noqa: E402
-import io                                                        # noqa: E402
 import json                                                      # noqa: E402
 import queue                                                     # noqa: E402
-import subprocess                                                # noqa: E402
 import threading                                                 # noqa: E402
 import time                                                      # noqa: E402
 import traceback                                                 # noqa: E402
@@ -63,9 +59,7 @@ if not getattr(sys, "frozen", False):                            # "python -I" l
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 PROTOCOL = 1
-PREVIEW = (480, 270)                 # the theme creator's backdrop preview, 16:9
-PREVIEW_FPS = 15
-NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+PICTURE = (2560, 1440)               # what the AI is asked to paint: the size of a backdrop
 
 CALLS = {}
 
@@ -77,6 +71,10 @@ def call(fn):
 
 class Cancelled(Exception):
     pass
+
+
+class Problem(Exception):
+    """Something the user can put right, said in plain English."""
 
 
 class Context:
@@ -108,29 +106,8 @@ class Paced:
 
 
 # ---------------------------------------------------------------------- the modules, loaded when first needed
-def maker():
-    return importlib.import_module("theme_maker")
-
-
 def ai():
     return importlib.import_module("ai_engine")
-
-
-def creator():
-    return importlib.import_module("creator")
-
-
-def theme_files():
-    try:
-        with open(os.path.join(maker().LIB, "theme_files.json"), encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
-def built_theme(slug):
-    with open(os.path.join(maker().BUILD, slug, "theme.json"), encoding="utf-8") as f:
-        return json.load(f)
 
 
 _settings = None
@@ -146,266 +123,94 @@ def settings():
 # ====================================================================== starting
 @call
 def hello(ctx):
-    """What the app needs to know once: the names, limits and choices the engine works with."""
-    m, a = maker(), ai()
-    return dict(protocol=PROTOCOL, library=m.LIB, seed_names=list(m.SEED_NAMES), default_seeds=dict(m.DEFAULT_SEEDS),
-                picture_types=list(m.PICTURE_TYPES), video_types=list(m.VIDEO_TYPES), export_type=m.EXPORT_TYPE,
-                effects=list(m.EFFECTS), size=list(m.SIZE), steps=[list(s) for s in m.STEPS],
+    """What the app needs to know once: the AI services, and the models they have."""
+    a = ai()
+    return dict(protocol=PROTOCOL,
                 providers=[dict(id=p.id, name=p.name, key_page=p.key_page, needs_key=p.needs_key, choice=p.choice, hint=p.hint)
                            for p in a.PROVIDERS.values()],
                 image_services=list(a.IMAGE_MODELS), default_ollama_model=a.DEFAULT_OLLAMA_MODEL,
                 ollama_models=[list(x) for x in a.OLLAMA_MODELS], claude_models=[list(x) for x in a.CLAUDE_MODELS])
 
 
-@call
-def refresh_catalogue(ctx):
-    """The catalogue of themes that Retro Mania and System Mania read (engine/catalogue.py in the library)."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("catalogue", os.path.join(maker().LIB, "engine", "catalogue.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return str(mod.write())
-
-
 # ====================================================================== downloads
 @call
-def download(ctx, slug, item):
-    """One theme file (an entry of theme_files.json) into build\\<slug>\\."""
+def fetch(ctx, folder, item):
+    """Installs one item of theme_files.json into a folder."""
     import assets
     import release
     try:
-        assets.install_item(release.load()["repo"], os.path.join(maker().BUILD, slug), item, Paced(ctx), ctx.cancel)
+        assets.install_item(release.load()["repo"], folder, item, Paced(ctx), ctx.cancel)
     except assets.Cancelled:
         raise Cancelled() from None
-    return True
-
-
-@call
-def ffmpeg(ctx):
-    """Is ffmpeg here, and if not, how much is there to download (0: it has to be installed by hand)."""
-    items = creator().ffmpeg_items(None)
-    return dict(path=maker().find_ffmpeg(), download=sum(i["size"] for i in items))
-
-
-@call
-def get_ffmpeg(ctx):
-    import assets
-    try:
-        return creator().ensure_ffmpeg(Paced(ctx), cancelled=ctx.cancel)
-    except assets.Cancelled:
-        raise Cancelled() from None
-
-
-# ====================================================================== the theme creator
-@call
-def expand(ctx, seeds):
-    m = maker()
-    clean = m.clean_seeds({k: (seeds or {}).get(k) for k in m.SEED_NAMES})
-    p = m.expand(clean)
-    colours = {k: list(v[:3]) for k, v in p.items() if isinstance(v, (tuple, list)) and len(v) >= 3
-               and all(isinstance(x, (int, float)) for x in v[:3])}
-    colours["TINT_EDGE"] = p["TINT_EDGE"]
-    return dict(seeds=clean, corrected=dict(p.seeds), palette=colours, notes=list(p.notes))
-
-
-@call
-def check_name(ctx, name, mine=None):
-    """The name tidied up, and its slug. A name already taken is refused, unless it is `mine`: the slug of the
-    theme this same window has already written."""
-    m = maker()
-    name = m.clean_name(name)
-    slug = m.slug_for(name)
-    m._check_free(name, slug, slug == mine)
-    return dict(name=name, slug=slug)
-
-
-@call
-def seeds_from_picture(ctx, path):
-    return maker().seeds_from_picture(path)
-
-
-@call
-def seeds_from_ai(ctx, request, previous=None):
-    try:
-        return maker().seeds_from_ai(request, None, previous, settings())
-    except Exception as e:  # noqa: BLE001
-        raise maker().ThemeError(creator().ai_problem(ai(), e)) from e
-
-
-@call
-def load_theme(ctx, slug):
-    """A user theme's definition, and where its picture or video is."""
-    m = maker()
-    t = m.load_theme(slug)
-    src = os.path.join(m.THEMES, slug, *str((t.get("backdrop") or {}).get("file", "")).split("/"))
-    t["source"] = src if os.path.isfile(src) else ""
-    t["seeds"] = m.clean_seeds(t.get("seeds") or {})
-    b = t.setdefault("backdrop", {})
-    b["effects"] = [str(e).partition(":")[0] for e in b.get("effects") or []]
-    return t
-
-
-@call
-def make_theme(ctx, name, seeds, backdrop, description="", tags=None, replace=False):
-    """Writes the theme and builds it. Events: created {slug}, progress {done, total, text}, log {line}."""
-    m = maker()
-    slug = m.create_theme(name, seeds, backdrop, description, tags=tags, replace=replace)
-    ctx.event("created", slug=slug)
-    try:
-        r = m.build_theme(slug, lambda done, total, text: ctx.event("progress", done=done, total=total, text=text),
-                          lambda line: ctx.event("log", line=line), cancel=ctx.cancel)
-    except m.BuildError as e:
-        label = dict(m.STEPS).get(e.step, e.step)
-        ctx.event("log", line="")
-        ctx.event("log", line=f"The '{e.step}' step failed.")
-        raise m.ThemeError(f"The build stopped at \u201c{label}\u201d. The details are in the log below. "
-                           "Press Back to change something, or Build again.") from None
-    return dict(slug=slug, missing=r["missing"], contrast_ok=r["contrast_ok"])
-
-
-@call
-def delete_theme(ctx, slug):
-    maker().delete_theme(slug)
-
-
-@call
-def export_theme(ctx, slug, file):
-    return maker().export_theme(slug, file)
-
-
-@call
-def import_theme(ctx, file, replace=False):
-    return maker().import_theme(file, replace)
-
-
-@call
-def picture_size(ctx, path):
-    from PIL import Image
-    with Image.open(path) as im:
-        return list(im.size)
-
-
-@call
-def small_picture(ctx, path, size, out):
-    """The picture filling `size`, saved as `out`: for the mock desktop."""
-    from PIL import Image, ImageOps
-    with Image.open(path) as im:
-        ImageOps.fit(im.convert("RGB"), tuple(size), Image.BILINEAR).save(out)
-    return out
-
-
-def _motion():
-    m = maker()
-    if m.ENGINE not in sys.path:
-        sys.path.insert(0, m.ENGINE)
-    return importlib.import_module("motion")
-
-
-def _jpeg(im):
-    out = io.BytesIO()
-    im.convert("RGB").save(out, "JPEG", quality=88)
-    return base64.b64encode(out.getvalue()).decode("ascii")
-
-
-@call
-def video_still(ctx, path, out):
-    """A frame of the video, a quarter of the way in, saved as `out`; None when it cannot be read."""
-    from PIL import Image
-    m = maker()
-    info = m.probe_video(path)
-    if not info:
-        return None
-    w, h = PREVIEW
-    res = subprocess.run([m.find_ffmpeg(), "-v", "error", "-ss", f"{info['seconds'] * 0.25:.2f}", "-i", path, "-frames:v", "1",
-                          "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}", "-f", "image2pipe",
-                          "-vcodec", "png", "-"], capture_output=True, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
-    Image.open(io.BytesIO(res.stdout)).convert("RGB").save(out)
-    return dict(width=info["width"], height=info["height"], seconds=info["seconds"])
-
-
-@call
-def backdrop_still(ctx, path, out, effects=(), seconds=20, strength=0.5):
-    """The backdrop at preview size: the picture as it is, or one moment of it with the motion."""
-    from PIL import Image, ImageOps
-    if effects:
-        mo = _motion().Motion(path, list(effects), seconds, PREVIEW_FPS, PREVIEW, strength)
-        im = mo.frame(mo.N // 3)
-    else:
-        with Image.open(path) as im:
-            im = ImageOps.fit(ImageOps.exif_transpose(im).convert("RGB"), PREVIEW, Image.LANCZOS)
-    im.save(out)
-    return out
-
-
-@call
-def play_motion(ctx, path, effects, seconds=20, strength=0.5):
-    """Sends the loop's frames (event frame {jpeg}), at the preview's speed, until it is cancelled."""
-    mo = _motion().Motion(path, list(effects), seconds, PREVIEW_FPS, PREVIEW, strength)
-    i, due = 0, time.monotonic()
-    while not ctx.cancel.is_set():
-        ctx.event("frame", jpeg=_jpeg(mo.frame(i % mo.N)))
-        i += 1
-        due = max(due + 1 / PREVIEW_FPS, time.monotonic())           # a slow PC drops behind rather than piling up
-        ctx.cancel.wait(max(0.0, due - time.monotonic()))
-    raise Cancelled()
-
-
-@call
-def wallpaper_prompt(ctx, description, seeds, name=""):
-    return creator().wallpaper_prompt(description, seeds, name)
-
-
-@call
-def paint(ctx, prompt, name="", folder=None):
-    """A picture painted by the chosen engine, kept in the "painted" folder."""
-    m, a, c = maker(), ai(), creator()
-    try:
-        stem = m.slug_for(name)
-    except m.ThemeError:
-        stem = "wallpaper"
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    dest = os.path.join(folder or c.painted_folder(), f"{stem}-{stamp}.png")
-    try:
-        data = a.make_image(prompt, m.SIZE[0], m.SIZE[1], settings=settings())
-        path, (w, h), enlarged = c.keep_painted(data, dest, m.SIZE)
-    except Exception as e:  # noqa: BLE001
-        raise m.ThemeError(c.ai_problem(a, e)) from e
-    return dict(path=path, width=w, height=h, enlarged=enlarged)
-
-
-# ====================================================================== previews of built themes
-@call
-def preview(ctx, slug, sizes, out):
-    import previews
-    r = previews.pieces(built_theme(slug), maker().LIB, theme_files(), sizes, out)
-    r["ffmpeg"] = bool(maker().find_ffmpeg())
-    return r
-
-
-@call
-def preview_frames(ctx, video, size, folder=None):
-    import previews
-    out = previews.cache_folder(video, size, folder)
-    try:
-        return previews.extract_frames(maker().find_ffmpeg(), video, out, tuple(size), cancel=ctx.cancel)
-    except OSError:
-        ctx.check()
-        raise
 
 
 # ====================================================================== the AI
+SETTINGS_PLACE = "Settings > AI Engine"
+
+
+def engine_state(ai, settings):
+    """(ready, name, why not): whether the chosen AI engine has what it needs to be asked."""
+    try:
+        cfg = settings.config()
+        p = cfg.provider
+    except Exception:  # noqa: BLE001
+        return False, "the AI", "No AI engine has been chosen yet."
+    name = "the service you set up" if p.id == "custom" else p.name
+    if p.id == "custom" and not cfg.address:
+        return False, name, "The other service has no address yet."
+    if p.needs_key and not cfg.key:
+        return False, name, f"{p.name} has no API key yet."
+    if p.id not in ("ollama", "claude") and not cfg.model:
+        return False, name, f"No model has been chosen for {name} yet."
+    return True, name, ""
+
+
+def ai_problem(ai, e):
+    """an AiError (or anything else) as words for the user, with what to do next by its kind"""
+    if isinstance(e, ai.AiError):
+        text, low = e.message, e.message.lower()
+        if e.kind == ai.BUSY and "minute" not in low and "wait" not in low:
+            text += " Wait a minute, then ask again."
+        elif e.kind == ai.THIS_REQUEST and "try" not in low:
+            text += " Try again, or word it another way."
+        elif e.kind == ai.SETUP and "settings" not in low:
+            text += f" Put it right in {SETTINGS_PLACE}."
+        return text
+    return f"Something went wrong: {e}"
+
+
+@call
+def ask_json(ctx, system, user, schema, temperature=0):
+    """The AI's answer to the theme creator, in the form of `schema`."""
+    try:
+        return ai().ask_json(system, user, schema, temperature=temperature, settings=settings())
+    except Exception as e:  # noqa: BLE001
+        raise Problem(ai_problem(ai(), e)) from e
+
+
+@call
+def make_image(ctx, prompt, width, height, out):
+    """A picture painted by the chosen AI, written to `out` as the service sent it."""
+    try:
+        data = ai().make_image(prompt, width, height, settings=settings())
+    except Exception as e:  # noqa: BLE001
+        raise Problem(ai_problem(ai(), e)) from e
+    with open(out, "wb") as f:
+        f.write(data)
+
+
 @call
 def ai_state(ctx):
     """Who will answer the theme creator, whether it can be asked, and whether it can paint."""
-    a, c, s = ai(), creator(), settings()
-    ready, name, why = c.engine_state(a, s)
+    a, s = ai(), settings()
+    ready, name, why = engine_state(a, s)
     out = dict(engine=s.engine, ready=ready, name=name, why=why, can_paint=False)
     with contextlib.suppress(Exception):
         out["can_paint"] = bool(a.supports_images(settings=s))
     if out["can_paint"]:
         cfg = s.config()
         out.update(painter=cfg.provider.name, image_model=cfg.image_model,
-                   image_size=a.picture_request_size(cfg.service, *maker().SIZE))
+                   image_size=a.picture_request_size(cfg.service, *PICTURE))
     return out
 
 
@@ -516,7 +321,7 @@ class Lights:
         while True:
             self.jobs.get()()
 
-    def apply(self, slug):
+    def apply(self, colours):
         self.used = True
 
         def job():
@@ -527,7 +332,7 @@ class Lights:
                     continue
                 self.states[name] = "starting"
                 try:
-                    self.keepers[name] = module.apply(slug)
+                    self.keepers[name] = module.apply(colours)
                 except ValueError as e:                  # the theme's colours could not be read
                     self.state = "error"
                     print(f"lighting ({name}): {e!r}", flush=True)
@@ -580,8 +385,9 @@ def lights_there(ctx):
 
 
 @call
-def lights_apply(ctx, slug):
-    lights().apply(slug)
+def light(ctx, colours):
+    """colours: primary, secondary and surface, each "#RRGGBB"."""
+    lights().apply(colours)
     return lights().report()
 
 
@@ -628,8 +434,8 @@ class Host:
     def problem(e):
         if isinstance(e, Cancelled):
             return dict(kind="cancelled", message="Stopped.")
-        tm, ae = sys.modules.get("theme_maker"), sys.modules.get("ai_engine")
-        if tm and isinstance(e, tm.ThemeError):
+        ae = sys.modules.get("ai_engine")
+        if isinstance(e, Problem):
             return dict(kind="theme", message=str(e))
         if ae and isinstance(e, ae.AiError):
             return dict(kind="ai", message=e.message)
@@ -651,7 +457,7 @@ class Host:
             ctx = Context(self, message.get("id"))
             self.running[ctx.number] = ctx
             threading.Thread(target=self.answer, args=(ctx, message.get("call"), message.get("args") or {}), daemon=True).start()
-        for ctx in list(self.running.values()):          # the app has gone: stop builds and downloads
+        for ctx in list(self.running.values()):          # the app has gone: stop downloads
             ctx.cancel.set()
         until = time.monotonic() + 5
         while self.running and time.monotonic() < until:
