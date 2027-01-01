@@ -7,7 +7,8 @@ Every engine tool builds the theme named by the THEME environment variable (a fo
 Each theme folder holds theme.py (name, palette and every theme-specific colour) and may hold its own design
 modules (rules.py, sounds.py, backdrop.py) that replace the engine's for things that are designed, not recoloured.
 
-    python engine\\theme.py export     writes build\\<theme>\\theme.json for the PowerShell scripts
+    python engine\\theme.py export     writes build\\<theme>\\theme.json for the PowerShell scripts, and palette.json for
+                                     the build steps that are C# (app\\ThemeMania.Builder)
     python engine\\theme.py list       lists the themes
 """
 import importlib.util
@@ -145,6 +146,21 @@ def export():
     os.makedirs(BUILD, exist_ok=True)
     p = build("theme.json")
     json.dump(info, open(p, "w", encoding="utf-8"), indent=2)
+    print("wrote", p)
+    export_palette()
+
+
+PALETTE_FORMAT = 1                              # Palette.Format in app\\ThemeMania.Builder
+
+
+def export_palette():
+    """Every name and colour of the theme, as the engine's tools see them (palette.py), as build\\<theme>\\palette.json."""
+    sys.path.insert(0, ENGINE)
+    import palette
+    values = {k: v for k, v in vars(palette).items() if k.isupper() and isinstance(v, (str, int, float, bool, list, tuple, dict))}
+    p = build("palette.json")
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump({"format": PALETTE_FORMAT, "slug": SLUG, "values": values}, f, indent=1)
     print("wrote", p)
 
 

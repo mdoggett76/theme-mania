@@ -7,10 +7,10 @@ the rest. Reactor was the first theme. Aqua is next.
 
 | Folder | What's in it |
 |---|---|
-| `engine\` | The shared tools: skin artwork and skin, cursor, icons, Edge, Chrome, Firefox, VS Code, Notepad++, Directory Opus, Terminal, Steam, the catalogue for the other Mania programs, plus the install scripts (`apply_icons.ps1`, `install_sounds.ps1`, `set_accent.ps1` ...) |
+| `engine\` | The shared tools: skin artwork and skin, cursor, icons, Edge, Chrome, Directory Opus, Terminal, Steam, the catalogue for the other Mania programs, plus the install scripts (`apply_icons.ps1`, `install_sounds.ps1`, `set_accent.ps1` ...) |
 | `themes\<theme>\theme.py` | Everything theme-specific: name, palette, accent shades, app colours, startup-screen colours, Fences notes |
 | `themes\<theme>\*.py` | The theme's own designed parts. Reactor has `backdrop.py` (animated backdrop) and `sounds.py` (sound scheme). A `rules.py` can replace the default Steam colour mapping (`steam_remap`, `launchbox_remap`) |
-| `app\` | The Theme Mania program (C#, Avalonia): `ThemeMania\`, and its tests in `ThemeMania.Tests\` |
+| `app\` | The Theme Mania program (C#, Avalonia): `ThemeMania\`, the parts of the engine that are C# (Firefox, VS Code and Notepad++ themes): `ThemeMania.Builder\`, and the tests of both in `ThemeMania.Tests\` |
 | `installer\` | The program's Python side (`engine_host.py` and the modules it uses), and the scripts that package and publish a release |
 | `shared\` | Inputs for all themes: the SkinStudio template, the extracted app icons with `shortcuts.json`, and the Millennium installer |
 | `build\<theme>\` | Everything `Build-Theme.ps1` makes. Rebuildable at any time |
@@ -92,4 +92,4 @@ Reactor rebuilt through this engine is byte-for-byte identical to the installed 
 the artwork, skin, cursor, icons, sounds, Edge, backdrop stills, Steam theme and
 colours, startup and pause screens, Windows Terminal, and the accent bytes.
 
-Needs Python 3 with Pillow and numpy (`python -m pip install pillow numpy`), and ffmpeg for the videos.
+Needs Python 3 with Pillow and numpy (`python -m pip install pillow numpy`), the .NET 10 SDK, and ffmpeg for the videos.

@@ -12,7 +12,8 @@
            its still. The screensaver step also compiles the shared shared\screensaver\ThemeMania.scr when its
            source is newer, with the C# compiler that is part of Windows.)
 
-  Needs Python 3 with Pillow and numpy (python -m pip install pillow numpy) and, for the videos, ffmpeg.
+  Needs Python 3 with Pillow and numpy (python -m pip install pillow numpy), the .NET 10 SDK (the firefox, vscode and
+  notepadpp steps are C#, in app\ThemeMania.Builder) and, for the videos, ffmpeg.
   Then install with Setup-Theme.ps1.
 #>
 param([Parameter(Mandatory)][string]$Theme, [switch]$Render, [string[]]$Only)
@@ -43,11 +44,32 @@ function Step($id, $what, [scriptblock]$do) {
 function RunPy {                               # the Theme Mania app sets THEME_PYTHON to its own runner (no Python needed)
   if ($env:THEME_PYTHON) { & $env:THEME_PYTHON --run-script @args } else { & python @args }
 }
-function Py {                                   # the last 2 lines, plus any WARNING lines (they must not be hidden)
-  $out = @(RunPy @args)
-  $tail = @($out | Select-Object -Last 2)
-  $out | Where-Object { $_ -match '^WARNING' -and $tail -notcontains $_ } | ForEach-Object { Write-Host $_ -ForegroundColor Yellow }
+function Show($lines) {                         # the last 2 lines, plus any WARNING lines (they must not be hidden)
+  $tail = @($lines | Select-Object -Last 2)
+  $lines | Where-Object { $_ -match '^WARNING' -and $tail -notcontains $_ } | ForEach-Object { Write-Host $_ -ForegroundColor Yellow }
   $tail | Out-Host
+}
+function Py { Show @(RunPy @args) }
+function Builder {                              # the C# builder: the Theme Mania app sets THEME_BUILDER to its own copy
+  if ($env:THEME_BUILDER) { return $env:THEME_BUILDER }
+  $project = Join-Path $Lib 'app\ThemeMania.Builder'
+  if (-not (Test-Path $project)) { throw 'This step needs ThemeManiaBuilder.exe. Set THEME_BUILDER to its path: it is beside ThemeMania.exe.' }
+  if (-not $script:builderMade) {
+    $made = @(& dotnet build $project -c Release -v quiet -nologo)
+    if ($LASTEXITCODE) { $made | Out-Host; throw 'The C# builder could not be compiled (it needs the .NET 10 SDK).' }
+    $script:builderMade = $true
+  }
+  return (Join-Path $project 'bin\Release\net10.0\ThemeManiaBuilder.exe')
+}
+function Cs($step) {                            # a step that is C#. It reads palette.json, which the info step writes
+  $palette = Join-Path $out 'palette.json'
+  $from = @((Join-Path $Lib "themes\$slug\theme.py"), (Join-Path $Lib 'engine\theme.py'), (Join-Path $Lib 'engine\palette.py'))
+  if (-not (Test-Path $palette) -or ($from | Where-Object { (Get-Item $_).LastWriteTime -gt (Get-Item $palette).LastWriteTime })) {
+    Py (Join-Path $Lib 'engine\theme.py')
+    if ($LASTEXITCODE) { return }
+  }
+  $exe = Builder
+  Show @(& $exe $step $out)
 }
 
 Step info 'theme facts for the setup scripts' { Py (Join-Path $Lib 'engine\theme.py') }
@@ -75,9 +97,9 @@ Step sounds 'sound scheme' { Py (Script 'sounds.py') }
 Step edge 'Edge theme' { Py (Join-Path $Lib 'engine\edge_theme.py') }
 Step opus 'Directory Opus theme' { Py (Join-Path $Lib 'engine\opus_theme.py') }
 Step chrome 'Chrome theme' { Py (Join-Path $Lib 'engine\chrome_theme.py') }
-Step firefox 'Firefox theme' { Py (Join-Path $Lib 'engine\firefox_theme.py') }
-Step vscode 'VS Code colour theme' { Py (Join-Path $Lib 'engine\vscode_theme.py') }
-Step notepadpp 'Notepad++ theme' { Py (Join-Path $Lib 'engine\npp_theme.py') }
+Step firefox 'Firefox theme' { Cs firefox }
+Step vscode 'VS Code colour theme' { Cs vscode }
+Step notepadpp 'Notepad++ theme' { Cs notepadpp }
 Step lockscreen 'lock screen picture' { Py (Join-Path $Lib 'engine\lockscreen.py') }
 Step screensaver 'screensaver' { Py (Join-Path $Lib 'engine\screensaver.py') }
 Write-Host "`nBuilt $Theme into $out" -ForegroundColor Cyan

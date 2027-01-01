@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The part of the theme engine that is C#: Build-Theme.ps1 runs it for the steps it has (see Program.cs). The
+       package carries it beside ThemeMania.exe, where it shares the app's own copy of .NET. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>ThemeManiaBuilder</AssemblyName>
+    <RootNamespace>ThemeMania.Builder</RootNamespace>
+    <Product>Theme Mania</Product>
+    <AssemblyTitle>Theme Mania's theme builder</AssemblyTitle>
+    <!-- The version is the one in installer\release.json: make_package.py passes it in. -->
+    <Version>0.0.0</Version>
+    <ApplicationIcon>..\ThemeMania\Assets\icon.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+</Project>
