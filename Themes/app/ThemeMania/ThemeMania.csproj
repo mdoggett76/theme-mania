@@ -25,13 +25,15 @@
   <!-- The code shared by the Mania programs is a git submodule in the repository's common folder. -->
   <PropertyGroup>
     <ManiaCommon>$(MSBuildThisFileDirectory)..\..\..\common\src\Mania.Common\Mania.Common.csproj</ManiaCommon>
+    <ManiaCommonUpdates>$(MSBuildThisFileDirectory)..\..\..\common\src\Mania.Common.Updates\Mania.Common.Updates.csproj</ManiaCommonUpdates>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(ManiaCommon)" />
+    <ProjectReference Include="$(ManiaCommonUpdates)" />
     <ProjectReference Include="..\ThemeMania.Builder\ThemeMania.Builder.csproj" />
   </ItemGroup>
-  <Target Name="CheckCommon" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="!Exists('$(ManiaCommon)')">
-    <Error Text="The common folder is empty. Run: git submodule update --init" />
+  <Target Name="CheckCommon" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="!Exists('$(ManiaCommonUpdates)')">
+    <Error Text="The common folder is empty or out of date. Run: git submodule update --init" />
   </Target>
 
   <!-- The drawing library brings 100 MB of its own debugging symbols, which no one needs installed. -->

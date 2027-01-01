@@ -221,6 +221,48 @@ public class Windows(Screens screens) : IDisposable
         colour.Close();
     });
 
+    private sealed class NewerVersion : Mania.Common.Updates.IUpdateSource
+    {
+        public int Applied;
+        public bool IsInstalled => true;
+        public string? CurrentVersion => "3.1.0";
+        public Task<string?> FindAsync() => Task.FromResult<string?>("3.2.0");
+        public Task DownloadAsync(Action<int>? percent) => Task.CompletedTask;
+        public void ApplyAndRestart() { }
+        public void ApplyAfterExit() => Applied++;
+    }
+
+    [Fact]
+    public Task The_update_settings_are_kept_and_an_update_found_is_offered() => screens.Run(async () =>
+    {
+        var source = new NewerVersion();
+        var settings = new Mania.Common.Updates.UpdateSettings(new(Path.Combine(_library.Folder, "shared")), "theme-mania");
+        using var updates = new Mania.Common.Updates.ProgramUpdates(source, settings);
+        var main = _library.Window(_engine, _pc, _dialogs);
+        bool quit = false;
+        (main.Updates, main.Quit) = (updates, () => quit = true);
+        main.StartUp(true, []);
+        main.ShowWindow();
+        Press(main, "UpdatesButton");
+        var window = Child<UpdatesWindow>(main);
+        Find<CheckBox>(window, "StartupCheck").IsChecked = false;
+        Find<ComboBox>(window, "ScheduleBox").SelectedIndex = 3;
+        Press(window, "CheckButton");
+        await Until(() => Find<Button>(main, "UpdateReady").IsVisible);
+        await Draw(window, "updates");
+        Assert.Contains("3.2.0", _pc.Tray!.Said.Single());
+
+        main.Command("update");                                       // refused while a window is open
+        Assert.Equal((0, false), (source.Applied, quit));
+        Press(window, "SaveButton");
+        Assert.Equal(new Mania.Common.Updates.UpdateChoices(false, Mania.Common.Updates.UpdateSchedule.Monthly), settings.Choices);
+        await Until(() => main.OwnedWindows.Count == 0);
+        await Draw(main, "update-offered");
+        Assert.Contains(main.Menu(), i => i?.Key == "update");
+        main.Command("update");
+        Assert.Equal((1, true), (source.Applied, quit));
+    });
+
     [Fact]
     public Task The_AI_settings_save_only_what_changed() => screens.Run(async () =>
     {

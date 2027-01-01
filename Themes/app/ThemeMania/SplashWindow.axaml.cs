@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Mania.Common.Updates;
 
 namespace ThemeMania;
 
@@ -62,7 +63,8 @@ public partial class SplashWindow : Window
     private Task Hold(int extra) => Task.Delay(Math.Max(0, 1200 - (int)_shown.ElapsedMilliseconds) + extra);
 
     /// <summary>True when a newer version is being installed, and this one has to close.</summary>
-    public async Task<bool> LookForUpdate(Updater? updater)
+    /// <param name="updater">Null when there is to be no look this time.</param>
+    public async Task<bool> LookForUpdate(ProgramUpdates? updater)
     {
         if (updater == null)
         {
@@ -71,7 +73,7 @@ public partial class SplashWindow : Window
         }
         StatusText.Text = "Checking for updates…";
         string? version;
-        try { version = await updater.Look(); }
+        try { version = await updater.FindAsync(TimeSpan.FromSeconds(20)); }
         catch (Exception e)
         {
             Log.Write("update: " + e.Message);
@@ -91,7 +93,7 @@ public partial class SplashWindow : Window
         (SkipButton.Opacity, SkipButton.IsEnabled) = (1, true);
         StatusText.Text = $"Downloading version {version}…";
         (Bar.IsIndeterminate, Bar.Value) = (false, 0);
-        var download = updater.Download(percent => Dispatcher.UIThread.Post(() =>
+        var download = updater.DownloadAsync(percent => Dispatcher.UIThread.Post(() =>
         {
             if (skipped.Task.IsCompleted) return;
             Bar.Value = percent;
@@ -109,7 +111,7 @@ public partial class SplashWindow : Window
             await download;
             Bar.Value = 100;
             StatusText.Text = $"Installing version {version}…\nTheme Mania will reopen when it's done.";
-            await Task.Run(updater.Install);
+            await Task.Run(updater.ApplyAfterExit);
             await Task.Delay(600);
             return true;
         }

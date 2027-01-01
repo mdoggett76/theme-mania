@@ -5,6 +5,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Mania.Common.Suite;
+using Mania.Common.Updates;
 
 namespace ThemeMania;
 
@@ -38,12 +39,17 @@ public partial class App : Application
         try
         {
             var release = Release.Load(Paths.FindLibrary());
+            // THEME_MANIA_UPDATE_URL names a folder or an address holding a Velopack release feed instead of GitHub, to try an
+            // update without publishing it.
+            var updates = new ProgramUpdates(
+                new GitHubUpdates("https://github.com/" + release.Repository, feed: Environment.GetEnvironmentVariable("THEME_MANIA_UPDATE_URL")),
+                new UpdateSettings(SharedFolder.Default, "theme-mania"));
+            bool check = Paths.Installed && !args.Contains("--no-update");
             if (!inTray)
             {
                 splash = new SplashWindow(release.Version);
                 splash.Show();
-                bool check = Paths.Installed && !args.Contains("--no-update");
-                if (await splash.LookForUpdate(check ? new Updater(release) : null))
+                if (await splash.LookForUpdate(check && updates.WantedAtStart ? updates : null))
                 {
                     desktop.Shutdown();                      // Velopack puts the new version in place and opens it again
                     return;
@@ -63,8 +69,10 @@ public partial class App : Application
             var window = new MainWindow(library, release, new AppSettings(), engine, new Pc(library), dialogs);
             desktop.MainWindow = null;                       // it is shown by StartUp, or not at all in the notification area
             window.Quit = () => desktop.Shutdown();
+            window.Updates = updates;
             window.StartUp(inTray, args);
             if (!inTray) desktop.MainWindow = window;
+            if (check) updates.Watch(startedHidden: inTray);
         }
         catch (Exception e)
         {
