@@ -5,6 +5,7 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,12">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
                 <Button x:Name="ScheduleButton" Content="Schedule…" Click="Schedule_Click" ToolTip.Tip="Change the theme by itself: at set times, with the sun, or a different one each day"/>
+                <Button x:Name="UpdatesButton" Content="Updates…" Click="Updates_Click" ToolTip.Tip="Choose when Theme Mania checks for a newer version of itself"/>
                 <Button x:Name="SettingsButton" Content="Settings…" Click="Settings_Click" ToolTip.Tip="Choose the AI the theme creator uses"/>
             </StackPanel>
             <StackPanel>
@@ -71,6 +72,7 @@
         </DockPanel>
 
         <StackPanel Grid.Row="3" Margin="0,8,0,0">
+            <Button x:Name="UpdateReady" Classes="small" HorizontalAlignment="Right" Margin="0,0,0,6" IsVisible="False" Click="UpdateReady_Click"/>
             <DockPanel x:Name="LightsBox" IsVisible="False" Margin="0,0,0,4">
                 <CheckBox x:Name="LightsCheck" DockPanel.Dock="Left" VerticalAlignment="Top" Content="Match device lighting to the theme" Click="Lights_Click"/>
                 <TextBlock x:Name="LightsStatus" Classes="hint" Margin="14,1,0,0"/>

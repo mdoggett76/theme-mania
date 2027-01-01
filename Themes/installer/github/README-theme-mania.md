@@ -14,7 +14,8 @@ which apps it found and only themes those.
 
 ## Updates
 When it starts, Theme Mania checks this page for a newer release. If there is one, it downloads it, installs it and
-reopens itself. Theme Installer 1.1.x updates itself to Theme Mania in the same way, and keeps your undo backups and
+reopens itself. "Updates…" in the app turns that off or on, and can also have it check every day, week or month while it
+is running, such as in the notification area; it then offers to restart when an update is ready. Theme Installer 1.1.x updates itself to Theme Mania in the same way, and keeps your undo backups and
 downloaded theme files.
 
 ## Credits

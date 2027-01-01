@@ -137,6 +137,7 @@ public partial class MainWindow
         List<TrayItem?> items = [.. _themes.Select(t => new TrayItem(t.Name, "theme:" + t.Slug, t.Slug == current, free))];
         items.AddRange([null, new TrayItem("Open Theme Mania", "open")]);
         if (schedule.Mode != ScheduleMode.Off) items.Add(new TrayItem("Pause schedule", "pause", schedule.Paused));
+        if (_updates?.ReadyVersion is { } version) items.Add(new TrayItem($"Restart into version {version}", "update", Enabled: free));
         items.AddRange([null, new TrayItem("Exit", "exit")]);
         return items;
     }
@@ -145,6 +146,7 @@ public partial class MainWindow
     {
         if (key.StartsWith("theme:")) Switch(key[6..], "chosen from the notification area").Watch();
         else if (key == "open") ShowWindow();
+        else if (key == "update") RestartToUpdate();
         else if (key == "exit") Leave();
         else if (key == "pause")
         {
