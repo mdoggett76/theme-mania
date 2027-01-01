@@ -26,6 +26,9 @@ public static class Program
 {
     public static IReadOnlyDictionary<string, Func<Palette, IStep>> Steps { get; } = new Dictionary<string, Func<Palette, IStep>>
     {
+        ["artwork"] = p => new Art.Artwork(p),
+        ["cursor"] = p => new Art.CursorTheme(p),
+        ["icons"] = p => new Art.SystemIcons(p),
         ["edge"] = p => new EdgeTheme(p),
         ["opus"] = p => new OpusTheme(p),
         ["chrome"] = p => new ChromeTheme(p),
