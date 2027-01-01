@@ -55,6 +55,7 @@ public sealed class Drawings : IDisposable
         foreach (var (slug, _) in Themes) now[$"{slug} emblem"] = Averages(new Artwork(PaletteOf(slug)).BrowserIcon(), 8);
         string build = Folder("aqua"), artwork = Path.Combine(build, "artwork", "100"), icons = Path.Combine(_library, "shared", "icons");
         Checks(64, 48).SavePng(Path.Combine(icons, "src", "a.png"));
+        File.WriteAllText(Path.Combine(icons, "machine.txt"), Environment.GetEnvironmentVariable("COMPUTERNAME") ?? "");      // made on this PC: or the icons it has of the real programs are taken
         File.WriteAllText(Path.Combine(icons, "shortcuts.json"), """[{"id":"a","name":"A program","loc":"user_desktop"},{"id":"gone","name":"Gone","loc":"taskbar"}]""");
         Run("artwork", build);
         Run("icons", build);
