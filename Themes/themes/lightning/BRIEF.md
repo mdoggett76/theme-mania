@@ -75,7 +75,7 @@ that stand for light pollution on the underside of the storm.
 
 ## Desktop parts (added 29 Dec 2026, built; not yet applied to a PC or heard by the owner)
 
-- **Start emblem** (`emblem.py`, `START_EMBLEM = "bolt"`): a yellow bolt with a white-hot core striking out of a
+- **Start emblem** (`app\ThemeMania.Builder\Art\Emblems.Newer.cs`, `START_EMBLEM = "bolt"`): a yellow bolt with a white-hot core striking out of a
   violet storm cloud.
 - **Sounds** (`sounds.py`): charged chimes with an electric flutter, sparks and buzzing arcs, rain and rolling thunder;
   D minor pentatonic. Errors are a crack of lightning and thunder; warnings a wavering live-wire hum.

@@ -2,7 +2,7 @@
 
 Every engine tool builds the theme named by the THEME environment variable (a folder under themes\\):
 
-    $env:THEME = 'reactor'; python engine\\generate.py
+    $env:THEME = 'reactor'; python engine\\preview.py
 
 Each theme folder holds theme.py (name, palette and every theme-specific colour) and may hold its own design
 modules (rules.py, sounds.py, backdrop.py) that replace the engine's for things that are designed, not recoloured.

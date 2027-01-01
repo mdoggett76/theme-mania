@@ -47,7 +47,7 @@ Test switches: `EC_SAMPLES`, `EC_BLOOM`, `EC_TEX` (corona picture size).
 
 ## Desktop parts (added 29 Dec 2026, built; not yet applied to a PC or heard by the owner)
 
-- **Start emblem** (`emblem.py`, `START_EMBLEM = "eclipse"`): the Moon's black disc with gold-to-orange corona
+- **Start emblem** (`app\ThemeMania.Builder\Art\Emblems.Newer.cs`, `START_EMBLEM = "eclipse"`): the Moon's black disc with gold-to-orange corona
   streamers, a bright inner ring and the diamond ring's sparkle on the upper-left limb.
 - **Sounds** (`sounds.py`): soft singing-bowl tones that beat slowly, glowing pads, a faint high glint (the diamond
   ring), a deep sinking drone and a hush of wind; low register, long dark reverb. Errors are the light going out.

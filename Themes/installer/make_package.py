@@ -279,6 +279,7 @@ Programs and libraries inside the app
     ANGLE (BSD 3-Clause licence)                   https://chromium.googlesource.com/angle/angle
     Python 3 (Python Software Foundation Licence)  https://www.python.org
     Pillow (MIT-CMU licence)                       https://python-pillow.github.io
+        (the drawing code of ThemeManiaBuilder is made after Pillow's own)
     NumPy (BSD 3-Clause licence)                   https://numpy.org
     PyInstaller's start-up program (GPL 2 or later, with an exception that allows any program to be packaged with it)
     Velopack (MIT licence): Setup and updates      https://velopack.io
@@ -344,7 +345,7 @@ def check_stage():
                 bad.append(f"font file: {rel(p)}")
             if app:
                 continue
-            # (names ending "~" are not leftovers: they are part of WindowBlinds' skin format, and build_skin.py uses them)
+            # (names ending "~" are not leftovers: they are part of WindowBlinds' skin format, and the skin step uses them)
             if ext in BANNED_TYPES or ext in (".mp4", ".mkv", ".webm", ".mov"):
                 bad.append(f"file that must not ship: {rel(p)}")
             if low == "shortcuts.json" or "stand-in" in low or ".original." in low or fnmatch.fnmatch(low, "test_*.py"):

@@ -54,7 +54,7 @@ TINT_EDGE = 34
 TINT_FAR = 10
 
 CAPTION_STYLE = "plate"
-START_EMBLEM = "sauropod"   # a long-necked sauropod in front of a low red sun, drawn by this theme's emblem.py
+START_EMBLEM = "sauropod"   # a long-necked sauropod in front of a low red sun
 
 # Text / glyphs
 TEXT = (246, 252, 240)    # #F6FCF0

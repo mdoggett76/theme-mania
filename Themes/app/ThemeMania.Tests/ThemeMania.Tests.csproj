@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <None Include="Python-output.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Python-pictures.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -251,7 +251,7 @@ $havePython = $false
 if ($env:THEME_PYTHON) { $havePython = $true; Say "Python: the installer's built-in runner" }
 else { try { $v = & python -I -c "import PIL, sys; print(sys.version.split()[0], PIL.__version__)" 2>$null; if ($LASTEXITCODE -eq 0) { $havePython = $true; Say "Python $v (with Pillow)" } } catch { } }
 if (-not $havePython) {
-  Say 'Python 3 with Pillow not found. The theme of the Mania suite and the icons of your own programs need it:' 'Yellow'
+  Say 'Python 3 with Pillow not found. The theme of the Mania suite needs it:' 'Yellow'
   Say '    winget install Python.Python.3.12   then   python -m pip install pillow numpy' 'Yellow'
 }
 foreach ($p in "$ThemeName.wba", "$ThemeName.CursorFX", 'icons\out\system', 'edge_theme') {   # backdrop, sounds, startup video: checked by their parts (the packaged installer downloads them)
@@ -406,8 +406,8 @@ Part 'Icons' {
       & (Join-Path $Engine 'extract_icons.ps1') -Out $mi | Select-Object -First 1 | Out-Host
     }
     Act "make $ThemeName versions of this PC's app icons" {
-      Py (Join-Path $Engine 'icons.py') tiles | Select-Object -Last 1 | Out-Host
-      Py (Join-Path $Engine 'recolor.py') build | Select-Object -Last 1 | Out-Host
+      Update-Palette
+      Cs app-icons $Build | Out-Host
     }
   }
   $state = $T.iconsInstall                                           # shared by every theme

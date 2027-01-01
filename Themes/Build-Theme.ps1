@@ -12,8 +12,8 @@
            its still. The screensaver step also compiles the shared shared\screensaver\ThemeMania.scr when its
            source is newer, with the C# compiler that is part of Windows.)
 
-  Needs Python 3 with Pillow and numpy (python -m pip install pillow numpy), the .NET 10 SDK (the steps from edge on
-  are C#, in app\ThemeMania.Builder) and, for the videos, ffmpeg.
+  Needs Python 3 with Pillow and numpy (python -m pip install pillow numpy), the .NET 10 SDK (all steps
+  but info, backdrop and sounds are C#, in app\ThemeMania.Builder) and, for the videos, ffmpeg.
   Then install with Setup-Theme.ps1.
 #>
 param([Parameter(Mandatory)][string]$Theme, [switch]$Render, [string[]]$Only)
@@ -60,8 +60,6 @@ function Cs($step) {                            # a step that is C#. It reads pa
   Show @(& $exe $step $out)
 }
 
-function Icon { Py (Join-Path $Lib 'engine\browser_icon.py') | Out-Null }      # for Edge and Chrome: the emblems are still drawn by Python
-
 Step info 'theme facts for the setup scripts' { Py (Join-Path $Lib 'engine\theme.py') }
 Step backdrop 'animated backdrop' {
   Py (Script 'backdrop.py') stills
@@ -71,22 +69,18 @@ Step backdrop 'animated backdrop' {
     if (-not $LASTEXITCODE) { RunPy (Script 'backdrop.py') render | Out-Host }
   } else { Write-Host "   keeping $video (use -Render to make it again)" }
 }
-Step artwork 'skin artwork (100/150/200%)' { Py (Join-Path $Lib 'engine\generate.py') }
-Step skin 'WindowBlinds skin (staged, not installed)' { Py (Join-Path $Lib 'engine\build_skin.py') stage }
-Step cursor 'CursorFX cursor' { Py (Join-Path $Lib 'engine\cursors.py') }
+Step artwork 'skin artwork (100/150/200%)' { Cs artwork }
+Step skin 'WindowBlinds skin (staged, not installed)' { Cs skin }
+Step cursor 'CursorFX cursor' { Cs cursor }
 Step icons 'icons: system icons, app tiles, recoloured app icons' {
   # app tiles and recoloured app icons need this PC's shortcut icons; the packaged app has none until
   # Setup-Theme.ps1 collects them, and makes these two sets itself then
-  $iconSrc = if ($env:THEME_ICON_SRC) { $env:THEME_ICON_SRC } else { Join-Path $Lib 'shared\icons' }
-  if (Test-Path (Join-Path $iconSrc 'shortcuts.json')) {
-    Py (Join-Path $Lib 'engine\icons.py') all
-    if (-not $LASTEXITCODE) { Py (Join-Path $Lib 'engine\recolor.py') build }
-  } else { Py (Join-Path $Lib 'engine\icons.py') system }
+  Cs icons
 }
 Step sounds 'sound scheme' { Py (Script 'sounds.py') }
-Step edge 'Edge theme' { Icon; if (-not $LASTEXITCODE) { Cs edge } }
+Step edge 'Edge theme' { Cs edge }
 Step opus 'Directory Opus theme' { Cs opus }
-Step chrome 'Chrome theme' { Icon; if (-not $LASTEXITCODE) { Cs chrome } }
+Step chrome 'Chrome theme' { Cs chrome }
 Step firefox 'Firefox theme' { Cs firefox }
 Step vscode 'VS Code colour theme' { Cs vscode }
 Step notepadpp 'Notepad++ theme' { Cs notepadpp }

@@ -6,7 +6,7 @@ namespace ThemeMania.Builder;
 /// <summary>
 /// Pictures the Edge and Chrome themes share. The frame is the dark title bar surface with the same faint wash of the
 /// signature gradient and gradient top line as the window skin; the New Tab page shows a still from the backdrop.
-/// The icon is the theme's Start emblem, which engine\browser_icon.py draws first (emblems are still Python).
+/// The icon is the theme's Start emblem, drawn large.
 /// </summary>
 internal static class BrowserPictures
 {
@@ -36,7 +36,7 @@ internal static class BrowserPictures
         string images = Directory.CreateDirectory(Path.Combine(theme, "images")).FullName, still = Output.Backdrop(build, p.BackdropStill);
         Frame(p, active: true).SavePng(Path.Combine(images, "frame.png"));
         Frame(p, active: false).SavePng(Path.Combine(images, "frame_inactive.png"));
-        File.Copy(Path.Combine(build, "browser_icon.png"), Path.Combine(images, "icon.png"), overwrite: true);
+        new Art.Artwork(p).BrowserIcon().SavePng(Path.Combine(images, "icon.png"));
         var list = new JsonObject { ["theme_frame"] = "images/frame.png", ["theme_frame_inactive"] = "images/frame_inactive.png" };
         if (File.Exists(still))
         {
