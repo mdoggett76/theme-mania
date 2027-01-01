@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using ThemeMania.Builder.Creator;
 using ThemeMania.Builder.Library;
@@ -35,6 +36,7 @@ namespace ThemeMania.Builder;
 /// Putting a built part in place. It says what it does, then one last line: RESULT {"status", "note", "manual", "notes"}.
 ///   ThemeManiaBuilder install chrome|firefox|vscode|notepadpp|lockscreen|screensaver --library &lt;folder&gt; --theme &lt;slug&gt;
 ///                     --backup &lt;folder&gt; [--dry-run] [--running "name,name"] [--report &lt;file&gt;] [--monitors all|primary]
+///                     [--delay &lt;minutes&gt;|never]
 ///   ThemeManiaBuilder restore screensaver [--dry-run]            puts back the screensaver that was set before
 /// </summary>
 public static class Program
@@ -185,6 +187,10 @@ public static class Program
                 case "--backup": options = options with { Backup = value }; break;
                 case "--report": options = options with { Report = value }; break;
                 case "--monitors" when value is "all" or "primary": options = options with { PrimaryMonitor = value == "primary" }; break;
+                case "--delay" when value == "never": options = options with { Delay = 0 }; break;
+                case "--delay" when int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int minutes) && minutes is >= 1 and <= DesktopParts.LongestDelay:
+                    options = options with { Delay = minutes };
+                    break;
                 case "--running":
                     options = options with { Running = value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                         .ToHashSet(StringComparer.OrdinalIgnoreCase) };

@@ -194,6 +194,33 @@ class Screensaver(Base):
             self.assertIn(["notify", True, 600], w["calls"])
             self.assertIn("10 minutes", r["note"])
 
+    def test_a_delay_asked_for_is_set(self):
+        self.theme()
+        self.windows(values={"SCRNSAVE.EXE": r"C:\Windows\system32\Mystify.scr", "ScreenSaveActive": "1", "ScreenSaveTimeOut": "300"})
+        r, _ = self.run_part("screensaver", "--delay", "20")
+        w = self.win()
+        self.assertEqual((w["values"]["ScreenSaveTimeOut"], w["values"]["ScreenSaveActive"]), ("1200", "1"))
+        self.assertIn(["notify", True, 1200], w["calls"])
+        self.assertIn("20 minutes", r["note"])
+        self.run_part("screensaver", "--restore")
+        self.assertEqual(self.win()["values"]["ScreenSaveTimeOut"], "300")
+
+    def test_never_switches_it_off_and_stays_when_the_theme_changes(self):
+        self.theme()
+        self.windows(values={"ScreenSaveTimeOut": "300"})
+        r, _ = self.run_part("screensaver", "--delay", "never")
+        w = self.win()
+        self.assertEqual((w["values"]["ScreenSaveTimeOut"], w["values"]["ScreenSaveActive"]), ("300", "0"))
+        self.assertIn(["notify", False, None], w["calls"])
+        self.assertIn("never", r["note"])
+        self.run_part("screensaver")
+        self.assertEqual(self.win(), w)                                          # a run that asks for nothing keeps it
+        self.run_part("screensaver", "--delay", "5")
+        self.assertEqual(self.win()["values"]["ScreenSaveActive"], "1")
+        self.run_part("screensaver", "--delay", "never")
+        self.run_part("screensaver", "--restore")
+        self.assertEqual(self.win()["values"]["ScreenSaveActive"], "1")          # "never" was for ours, not for the one before
+
     def test_second_run_does_nothing_and_keeps_the_first_undo_note(self):
         self.theme()
         self.windows(values={"SCRNSAVE.EXE": r"C:\Windows\system32\Bubbles.scr", "ScreenSaveTimeOut": "120"})

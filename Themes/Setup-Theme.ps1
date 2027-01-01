@@ -13,6 +13,8 @@
   -Monitors     all (default) or primary: which screens get the animated backdrop (DeskScapes part) and the
                 screensaver's video (Screensaver part). primary = the main screen only; with DeskScapes the other
                 screens keep the backdrop they have, with the screensaver they show the theme's plain dark colour
+  -ScreensaverDelay  minutes before the screensaver starts (1 to 9999), or never. Left out, the time Windows has is kept
+                (10 minutes when it has none)
   -Steam        Steam folder (default: read from the registry, else D:\Steam)
   -NoElevate    don't ask for administrator rights (the folder/drive icon part will then fail)
   -CloseApps    close Steam and Edge without asking if they are open (each is restarted after its theme is
@@ -33,6 +35,7 @@ param(
   [Alias('CloseEdge')][switch]$CloseApps,
   [string[]]$Only,
   [ValidateSet('all', 'primary')][string]$Monitors = 'all',
+  [ValidatePattern('^(never|[1-9][0-9]{0,3})$')][string]$ScreensaverDelay,
   [string]$Steam = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -133,6 +136,7 @@ if (-not $DryRun -and -not $NoElevate -and -not $isAdmin) {
   if ($Only) { $argList += @('-Only', ($Only -join ',')) }
   if ($CloseApps) { $argList += '-CloseApps' }
   if ($Monitors -ne 'all') { $argList += @('-Monitors', $Monitors) }
+  if ($ScreensaverDelay) { $argList += @('-ScreensaverDelay', $ScreensaverDelay) }
   Write-Host 'Asking for administrator rights (needed for folder and drive icons)...'
   Start-Process powershell.exe -Verb RunAs -ArgumentList $argList
   return
@@ -698,8 +702,10 @@ Part 'LockScreen' {
 Part 'Screensaver' {
   # One program for every theme: ThemeMania.scr is copied to %LOCALAPPDATA%\ThemeMania\Screensaver with a
   # screensaver.ini naming the theme's backdrop video, and Windows is pointed at it (Control Panel\Desktop
-  # SCRNSAVE.EXE). The wait is only set when there is none. The screensaver set before is noted for undo.
-  $r = Installer 'screensaver' @('--backup', $BackupDir, '--monitors', $Monitors)
+  # SCRNSAVE.EXE). -ScreensaverDelay sets the wait; without it, it is only set when there is none. The screensaver set before is noted for undo.
+  $more = @('--backup', $BackupDir, '--monitors', $Monitors)
+  if ($ScreensaverDelay) { $more += @('--delay', $ScreensaverDelay.ToLower()) }
+  $r = Installer 'screensaver' $more
   Result 'Screensaver' $r.status $r.note
 }
 if (-not (Want 'Fences') -and $T.fences) { $Notes.Add("Fences (not part of this run - the Fences part sets these itself): $($T.fences)") }

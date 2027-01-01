@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ThemeMania.Builder.Setup;
 
 namespace ThemeMania;
 
@@ -80,9 +82,9 @@ public class Pc(string library)
     }
 
     /// <summary>Runs the setup for these parts, handing over each line it prints. Returns its exit code (0: it worked).</summary>
-    public virtual async Task<int> Apply(string slug, IReadOnlyList<string> parts, bool mainScreenOnly, bool closeApps, Action<string> line)
+    public virtual async Task<int> Apply(string slug, IReadOnlyList<string> parts, bool mainScreenOnly, int? screensaverDelay, bool closeApps, Action<string> line)
     {
-        var start = Setup(ApplyArguments(slug, parts, mainScreenOnly, closeApps));
+        var start = Setup(ApplyArguments(slug, parts, mainScreenOnly, screensaverDelay, closeApps));
         start.StandardOutputEncoding = start.StandardErrorEncoding = Encoding.UTF8;
         var home = SynchronizationContext.Current;
         void Hand(object _, DataReceivedEventArgs e)
@@ -102,10 +104,12 @@ public class Pc(string library)
         return process.ExitCode;
     }
 
-    public static IReadOnlyList<string> ApplyArguments(string slug, IReadOnlyList<string> parts, bool mainScreenOnly, bool closeApps)
+    public static IReadOnlyList<string> ApplyArguments(string slug, IReadOnlyList<string> parts, bool mainScreenOnly, int? screensaverDelay, bool closeApps)
     {
         List<string> args = ["-Theme", slug, "-NoElevate", "-Only", string.Join(',', parts)];
         if (mainScreenOnly) args.AddRange(["-Monitors", "primary"]);
+        if (screensaverDelay is { } minutes && parts.Contains("Screensaver"))
+            args.AddRange(["-ScreensaverDelay", minutes == 0 ? "never" : minutes.ToString(CultureInfo.InvariantCulture)]);
         if (closeApps) args.Add("-CloseApps");
         return args;
     }
@@ -133,6 +137,16 @@ public class Pc(string library)
     public virtual bool ScreenIsBusy => OperatingSystem.IsWindows() && SHQueryUserNotificationState(out int state) == 0 && state is (2 or 3 or 4);
 
     public virtual int ScreenCount => OperatingSystem.IsWindows() ? GetSystemMetrics(80 /* SM_CMONITORS */) : 1;
+
+    // -------------------------------------------------- the screensaver
+    /// <summary>When the screensaver starts, as Windows has it now.</summary>
+    public virtual ScreensaverDelay ScreensaverDelay => OperatingSystem.IsWindows() ? DesktopParts.Delay(new WindowsDesktop()) : new(false, null, false, false);
+
+    /// <summary>Changes it at once. Zero is never.</summary>
+    public virtual void SetScreensaverDelay(int minutes)
+    {
+        if (OperatingSystem.IsWindows()) DesktopParts.SetDelay(new WindowsDesktop(), minutes);
+    }
 
     // -------------------------------------------------- administrator rights
     /// <summary>Folder and drive icons need administrator rights.</summary>
