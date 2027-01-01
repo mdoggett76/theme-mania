@@ -21,9 +21,9 @@ def run(*args):
 
 
 def stills():
-    sys.path.insert(0, HERE)
-    import theme as T                                                     # noqa: E402
-    n = T.BACKDROP_FRAMES
+    sys.path.insert(0, os.path.join(LIB, "engine"))
+    import theme                                                          # noqa: E402
+    n = theme.T.BACKDROP_FRAMES
     frames = os.path.join(LIB, "build", "reactor", "blender", "frames")
     out = os.path.join(LIB, "build", "reactor", "backdrop")
     os.makedirs(out, exist_ok=True)

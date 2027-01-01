@@ -106,7 +106,7 @@ and installer work is finished. Each one follows Aqua's phases: palette, backdro
   - palette options
   - for Jungle, where the realistic animal models come from: free CC0 or CC-BY, or paid
   - for Frontier, the size of the NASA Earth textures
-- A theme folder without `theme.py` is "planned". `Build-Theme.ps1` names planned themes but won't build them,
+- A theme folder without `theme.jsonc` is "planned". `Build-Theme.ps1` names planned themes but won't build them,
   and the installer leaves them out.
 
 ## Aqua re-render (to do at the end, reported 13 Dec 2026 after watching the full render)
@@ -464,8 +464,9 @@ doesn't override. Possible later: test with a shield button in a test window, or
 ## Stage 4 of the suite plan: the theme engine moves to C#, a part at a time
 
 The C# parts are in `app\ThemeMania.Builder` (`ThemeManiaBuilder.exe`, packaged beside `ThemeMania.exe`, whose copy of
-.NET it shares). `Build-Theme.ps1` runs it for the steps it has and Python for the rest. `theme.py` stays the source of a
-theme's colours: the info step writes them to `build\<theme>\palette.json`, which the C# steps read.
+.NET it shares). `Build-Theme.ps1` and `Setup-Theme.ps1` run it, and the app uses its classes directly. A theme is defined by
+`themes\<theme>\theme.jsonc` (`user_theme.json` for one the user made). The info step writes every colour to
+`build\<theme>\palette.json`, which the Python that is left reads.
 
 | Part | What moves | Status |
 |---|---|---|
@@ -473,13 +474,18 @@ theme's colours: the info step writes them to `build\<theme>\palette.json`, whic
 | 2 | Windows Terminal, and putting in place the browser and editor themes, the lock screen picture and the screensaver | Done 1 Jan 2027: same results as the Python in 148 made-up set-ups, and the same Terminal settings for all 15 themes |
 | 3 | The first parts with pictures: Steam, Edge, Chrome, Directory Opus, lock screen, screensaver | Done 1 Jan 2027: for all 15 themes and 5 made-up user themes, every text file and every pixel the same as from Python. The icon of the Edge and Chrome themes followed in part 4 |
 | 4 | Artwork and Start emblems, window skin, cursor and icons | Done 1 Jan 2027, for all 15 themes and 5 made-up user themes. Every pixel of the artwork, the icons and the skin is the same as from Python, except in words (START, the cursor's question mark, the skin's loading panel), which another library draws, and a few pixels of the cursor's spinning ring. The skin was compared on a made-up template, as the real one is not in the repository |
-| 5 | The theme definitions and the catalogue made from them, the theme creator, moving backdrops made from a picture, and previews | |
+| 5 | The theme definitions and the catalogue made from them, the theme creator, moving backdrops made from a picture, and previews | Done 1 Jan 2027. Definitions and catalogue: the same values for all 15 themes. Creator: the same colours from 1,500 random choices and 18 pictures, and three whole user themes of 863 files each, every one the same but for the order of names, the way numbers are written, and the video. Moving backdrops: at most 1 level in 255 in a few pixels. Previews: every pixel the same |
 
-Blender backdrops and sound scripts stay Python, so the package keeps its Python helper. From part 3 on, pictures
+Blender backdrops, the sound scripts, the AI, the device lighting and downloads stay Python, so the package keeps its Python
+helper. `Setup-Theme.ps1` needs no Python any more. From part 3 on, pictures
 are written by another library (SkiaSharp, which the app's window already uses), so they are compared by their pixels.
 
 The drawing tools in `ThemeMania.Builder\Drawing` work as Pillow's do (its licence is beside them), so that the artwork
 stays the same to the pixel. A new Start emblem is now a method in `Art\Emblems.Newer.cs`, not an `emblem.py` in the
-theme's folder. Two aids are gone: the moving .gif previews of the cursors and the comparison sheet of recoloured icons.
+theme's folder. Two aids are gone: the moving .gif previews of the cursors and the comparison sheet of recoloured icons. With part 5 the command
+lines of `theme_maker.py` and `motion.py` are gone too: `ThemeManiaBuilder call <library> <name> <arguments.json>` asks
+anything the app can ask, and the motion options that only the command line had (wind, where shimmer and embers start) went
+with them. A user theme made before part 5 has its video made once more at its next rebuild, and its old `theme.py`,
+`backdrop.py` and `sounds.py` are no longer read.
 
 Each part replaces its Python in the same change, so nothing is kept twice.

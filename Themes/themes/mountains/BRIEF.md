@@ -10,7 +10,7 @@ swirling over it. The top of the highest mountain must be peeking out above the 
 
 ## Look
 
-- **Colours:** snow white, deep alpine blue, blue-slate surfaces (`theme.py`). The scene lives in the same family:
+- **Colours:** snow white, deep alpine blue, blue-slate surfaces (`theme.jsonc`). The scene lives in the same family:
   white snow and cloud, deep blue sky and blue distance, dark grey rock with ochre bands.
 - **View:** from a high viewpoint (4,800 m) across a valley to one dominant peak (about 5,800 m, steep and
   Matterhorn-like, right of centre) with a fore-summit and a shoulder peak. Ranks of jagged snow

@@ -1,8 +1,11 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ThemeMania.Builder.Creator;
+using ThemeMania.Builder.Library;
 
 namespace ThemeMania;
 
@@ -19,7 +22,7 @@ public sealed class EngineException(string kind, string message) : Exception(mes
     public string Words => IsPlain ? Message : $"Something went wrong: {Message}";
 }
 
-/// <summary>What the app asks of its Python side. The tests stand in for it.</summary>
+/// <summary>What the app asks of the theme engine and of its Python side. The tests stand in for it.</summary>
 public interface IEngine
 {
     /// <summary>
@@ -30,9 +33,10 @@ public interface IEngine
 }
 
 /// <summary>
-/// Theme Mania's engine (installer/engine_host.py): the Python that makes themes, asks the AI, draws previews, downloads and
-/// lights devices. It runs as a process of its own with no window, started when it is first needed, and is spoken to in lines
-/// of JSON. When the app goes, however it goes, the engine's input closes and it ends by itself.
+/// Theme Mania's engine. Themes, their previews and the catalogue are answered here, in this program (<see cref="Calls"/>), each
+/// call on a thread of its own. The rest is Python (installer/engine_host.py): the AI, the device lighting and downloads. That
+/// runs as a process of its own with no window, started when it is first needed, and is spoken to in lines of JSON. When the
+/// app goes, however it goes, its input closes and it ends by itself.
 /// </summary>
 public sealed class Engine(string library) : IEngine, IDisposable
 {
@@ -43,9 +47,12 @@ public sealed class Engine(string library) : IEngine, IDisposable
     private Process? _process;
     private long _last;
     private bool _ended;
+    private Calls? _calls;
 
     /// <summary>The packaged engine; null when the app runs from the repository, where Python itself runs the script.</summary>
     public static string? Packaged => Path.Combine(Paths.Program, "python", "ThemeManiaEngine.exe") is var exe && File.Exists(exe) ? exe : null;
+
+    private static string OwnPython => Environment.GetEnvironmentVariable("THEME_MANIA_PYTHON") is { Length: > 0 } named ? named : OperatingSystem.IsWindows() ? "python" : "python3";
 
     private ProcessStartInfo StartInfo()
     {
@@ -58,8 +65,7 @@ public sealed class Engine(string library) : IEngine, IDisposable
         if (Packaged is { } exe) start.FileName = exe;
         else
         {
-            start.FileName = Environment.GetEnvironmentVariable("THEME_MANIA_PYTHON") is { Length: > 0 } named ? named
-                : OperatingSystem.IsWindows() ? "python" : "python3";
+            start.FileName = OwnPython;
             start.ArgumentList.Add(Environment.GetEnvironmentVariable("THEME_MANIA_ENGINE") is { Length: > 0 } script ? script
                 : Path.Combine(library, "installer", "engine_host.py"));
         }
@@ -125,7 +131,42 @@ public sealed class Engine(string library) : IEngine, IDisposable
         }
     }
 
-    public async Task<JsonNode?> Ask(string call, object? args = null, Action<string, JsonObject>? happened = null, CancellationToken cancel = default)
+    public Task<JsonNode?> Ask(string call, object? args = null, Action<string, JsonObject>? happened = null, CancellationToken cancel = default)
+    {
+        var given = args as JsonObject ?? JsonSerializer.SerializeToNode(args ?? new { })!.AsObject();
+        _calls ??= new(new ThemeLibrary(library), Packaged is { } exe ? new Python(exe, "--run-script") : new Python(OwnPython), AskPython);
+        return _calls.Has(call) ? Answer(_calls, call, given, happened, cancel) : AskPython(call, given, happened, cancel);
+    }
+
+    /// <summary>Answers a call in this program. What it says meanwhile and its answer arrive as Python's do: plain JSON, where the call was made from.</summary>
+    private static async Task<JsonNode?> Answer(Calls calls, string call, JsonObject args, Action<string, JsonObject>? happened, CancellationToken cancel)
+    {
+        cancel.ThrowIfCancellationRequested();
+        var home = SynchronizationContext.Current;
+        void Tell(string name, JsonObject data)
+        {
+            if (happened == null) return;
+            var copy = JsonNode.Parse(data.ToJsonString())!.AsObject();
+            if (home != null) home.Post(_ => happened(name, copy), null);
+            else happened(name, copy);
+        }
+        try
+        {
+            return await Task.Factory.StartNew(() =>
+            {
+                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;                   // the engine writes numbers for programs to read, whatever this PC's language
+                return calls.Answer(call, args, Tell, cancel) is { } answer ? JsonNode.Parse(answer.ToJsonString()) : null;
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        }
+        catch (ThemeException e) { throw new EngineException("theme", e.Message); }
+        catch (Exception e) when (e is not (OperationCanceledException or EngineException))
+        {
+            Log.Write($"{call}: {e}");
+            throw new EngineException("other", e.Message);
+        }
+    }
+
+    private async Task<JsonNode?> AskPython(string call, JsonObject args, Action<string, JsonObject>? happened, CancellationToken cancel)
     {
         cancel.ThrowIfCancellationRequested();
         long id = Interlocked.Increment(ref _last);
@@ -136,7 +177,7 @@ public sealed class Engine(string library) : IEngine, IDisposable
         {
             var process = Running();
             _waiting[id] = new Waiting(answer, happened, home);
-            Say(process, new JsonObject { ["id"] = id, ["call"] = call, ["args"] = args as JsonNode ?? JsonSerializer.SerializeToNode(args ?? new { }) });
+            Say(process, new JsonObject { ["id"] = id, ["call"] = call, ["args"] = args });
             if (process.HasExited && _waiting.TryRemove(id, out _))
                 answer.TrySetException(new EngineException("other", "Theme Mania's engine stopped. The details are in ThemeMania.log."));
         }, CancellationToken.None);

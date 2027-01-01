@@ -19,11 +19,11 @@ build before the Setup is made.
 
 ffmpeg (for the theme creator) is not in the package either. When shared/tools/ffmpeg/ffmpeg.zip is there (ffmpeg.exe
 and its licence text at the top level of the zip), it is cut into parts like a theme file and listed in
-theme_files.json as "tools": {"ffmpeg": [item]}, which creator.ensure_ffmpeg downloads into <library>/ffmpeg/.
+theme_files.json as "tools": {"ffmpeg": [item]}, which the app downloads into <library>/ffmpeg/ when it is needed.
 LICENCES.txt (written here from each theme's credits) goes into the package.
 
-Staged: the app (app/ThemeMania, C#) with ThemeManiaBuilder.exe beside it (app/ThemeMania.Builder, the build steps that
-are C#) and python/ThemeManiaEngine.exe (installer/engine_host.py, its Python side),
+Staged: the app (app/ThemeMania, C#) with the theme engine ThemeManiaBuilder.exe beside it (app/ThemeMania.Builder, C#)
+and python/ThemeManiaEngine.exe (installer/engine_host.py: the AI, the lighting, downloads, and the sound scripts' Python),
 and in library/ Setup-Theme.ps1, engine/, themes/ (definitions), and per built theme only what installing needs.
 The backdrop videos and sounds are NOT packaged (~1.1 GB of 1.2 GB): each is cut into parts
 in build/installer/publish/theme-files/ and described in theme_files.json, and the app downloads them when the item
@@ -35,7 +35,6 @@ The skin template is packaged for the theme creator, without its Segoe UI font f
 """
 import json
 import os
-import re
 import shutil
 import filecmp
 import subprocess
@@ -97,9 +96,9 @@ def copy(src, dst):
 
 
 def theme_still(slug):
-    """the one backdrop still a theme's app skins use (BACKDROP_STILL in its theme.py), which the window previews too"""
-    m = re.search(r'^BACKDROP_STILL\s*=\s*"([^"]+)"', open(os.path.join(LIB, "themes", slug, "theme.py"), encoding="utf-8").read(), re.M)
-    return m.group(1) if m else "still_0225.png"
+    """the one backdrop still a theme's app skins use (BACKDROP_STILL), which the window previews too"""
+    with open(os.path.join(LIB, "build", slug, "palette.json"), encoding="utf-8") as f:
+        return json.load(f)["values"].get("BACKDROP_STILL", "still_0225.png")
 
 
 ART = os.path.join(HERE, "art")       # the Mania-series logo and icon (made with D:\\Projects\\Common\\Mania Font\\tools)
@@ -126,7 +125,7 @@ def freeze(ico):
               "importlib.util", "uuid", "csv", "http.client", "socket", "ctypes", "ctypes.wintypes", "struct", "configparser",
               "glob", "winreg",
               # engine_host.py loads these by name, when they are first needed
-              "assets", "release", "theme_maker", "creator", "previews", "ai_engine", "shared_ai", "rgb_gamesense", "rgb_logitech"]
+              "assets", "release", "ai_engine", "shared_ai", "rgb_gamesense", "rgb_logitech"]
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--console", "--name", "ThemeManiaEngine",
            "--distpath", os.path.join(OUT, "dist"), "--workpath", os.path.join(OUT, "work"), "--specpath", OUT,
            "--exclude-module", "tkinter"]
@@ -193,7 +192,7 @@ def stage():
     copy(publish_app(), PACKAGE)
     copy(os.path.join(OUT, "dist", "ThemeManiaEngine"), os.path.join(PACKAGE, "python"))
     copy(os.path.join(HERE, "release.json"), os.path.join(PACKAGE, "release.json"))   # the version, and where updates come from
-    for f in ("Setup-Theme.ps1", "Build-Theme.ps1", "SETUP.md", "UNDO.md", "README.md"):    # Build-Theme: the theme creator
+    for f in ("Setup-Theme.ps1", "Build-Theme.ps1", "SETUP.md", "UNDO.md", "README.md"):
         copy(os.path.join(LIB, f), os.path.join(STAGE, f))
     copy(os.path.join(HERE, "release.json"), os.path.join(STAGE, "release.json"))     # version + where updates come from
     if os.path.isdir(ART):
@@ -206,7 +205,7 @@ def stage():
     for slug in sorted(os.listdir(os.path.join(LIB, "themes"))):
         tdir = os.path.join(LIB, "themes", slug)
         tj = os.path.join(LIB, "build", slug, "theme.json")
-        if not os.path.isfile(os.path.join(tdir, "theme.py")) or not os.path.exists(tj):
+        if not os.path.isfile(os.path.join(tdir, "theme.jsonc")) or not os.path.exists(tj):
             continue
         if os.path.exists(os.path.join(tdir, "user_theme.json")):      # made with the theme creator on this PC: not ours to ship
             continue
@@ -221,8 +220,8 @@ def stage():
             print(f"REHEARSAL: {t['name']} has no backdrop video yet: staged without its video download")
         shutil.copytree(tdir, os.path.join(STAGE, "themes", slug),
                         ignore=shutil.ignore_patterns("__pycache__", "blender", "*.blend"))
-        subprocess.run([sys.executable, "-I", os.path.join(LIB, "engine", "theme.py"), "palette"],     # Windows Terminal's
-                       env=dict(os.environ, THEME=slug), check=True, stdout=subprocess.DEVNULL)        # part reads its colours
+        subprocess.run([os.path.join(PACKAGE, BUILDER_FILES[0]), "info", os.path.join(LIB, "build", slug)], check=True,
+                       stdout=subprocess.DEVNULL)               # theme.json and palette.json as its definition is now
         for item in THEME_KEEP:
             rel = item.format(name=t["name"], still=theme_still(slug))
             copy(os.path.join(LIB, "build", slug, rel), os.path.join(STAGE, "build", slug, rel))
@@ -359,7 +358,7 @@ def check_stage():
     if os.path.exists(os.path.join(PACKAGE, "Setup-Theme.ps1")):
         bad.append("Setup-Theme.ps1 is beside the program: the library belongs in library\\")
     for need in ("Setup-Theme.ps1", "Build-Theme.ps1", "release.json", "LICENCES.txt", "theme_files.json",
-                 r"art\icon.ico", r"art\logo.png", r"art\splash_row1.jpg", r"engine\motion.py", r"engine\catalogue.py", r"engine\Builder.ps1", r"shared\screensaver\ThemeMania.scr",
+                 r"art\icon.ico", r"art\logo.png", r"art\splash_row1.jpg", r"engine\theme.py", r"engine\soundkit.py", r"engine\Builder.ps1", r"shared\screensaver\ThemeMania.scr",
                  r"shared\screensaver\ThemeMania.cs", r"shared\browser_fields\manifest.json",
                  r"shared\template_backup"):
         if not os.path.exists(os.path.join(STAGE, need)):
@@ -370,7 +369,7 @@ def check_stage():
 
     files = json.load(open(os.path.join(STAGE, "theme_files.json"), encoding="utf-8"))
     want = sorted(s for s in os.listdir(os.path.join(LIB, "themes"))
-                  if os.path.isfile(os.path.join(LIB, "themes", s, "theme.py"))
+                  if os.path.isfile(os.path.join(LIB, "themes", s, "theme.jsonc"))
                   and not os.path.exists(os.path.join(LIB, "themes", s, "user_theme.json")))
     have = sorted(os.listdir(os.path.join(STAGE, "themes"))) if os.path.isdir(os.path.join(STAGE, "themes")) else []
     for s in want:
@@ -389,7 +388,7 @@ def check_stage():
             bad.append(f"{slug}: no theme.json")
             continue
         name = t["name"]
-        needs = [r"..\..\themes\%s\theme.py" % slug, "palette.json", f"{name}.wba", f"{name}.CursorFX", r"edge_theme\manifest.json",
+        needs = [r"..\..\themes\%s\theme.jsonc" % slug, "palette.json", f"{name}.wba", f"{name}.CursorFX", r"edge_theme\manifest.json",
                  r"opus\opus.json", r"icons\out\system", "backdrop\\" + theme_still(slug), r"chrome_theme\manifest.json",
                  r"firefox\firefox.json", r"vscode\vscode.json", r"notepadpp\npp.json", r"lockscreen\lockscreen.json",
                  r"lockscreen\lockscreen_2560x1440.jpg", r"screensaver\screensaver.json",

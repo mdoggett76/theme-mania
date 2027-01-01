@@ -1,15 +1,21 @@
+using System.Text.Json.Nodes;
+using ThemeMania.Builder.Creator;
+using ThemeMania.Builder.Library;
 using ThemeMania.Builder.Setup;
 
 namespace ThemeMania.Builder;
 
 /// <summary>
-/// The parts of the theme engine that are C#. Build-Theme.ps1 and Setup-Theme.ps1 run it; the other parts are still Python,
-/// in engine\, and PLAN.md says what moves next.
+/// The theme engine but for what is Python: the sounds, backdrops rendered with Blender, and what the app asks of engine_host.py
+/// (the AI, the device lighting, downloads). Build-Theme.ps1 and Setup-Theme.ps1 run this program; the Theme Mania app uses its
+/// classes directly.
 ///
-/// Build steps: palette.json in the theme's build folder (written by the info step) is read, and the step's own folder is
-/// written beside it.
-///   ThemeManiaBuilder artwork|skin|cursor|icons|edge|opus|chrome|firefox|vscode|notepadpp|lockscreen|screensaver &lt;build folder&gt;
-/// The skin uses the artwork and a still of the backdrop, so those steps go first.
+/// Build steps. The build folder is build\&lt;theme&gt; in the library: the theme's definition is read from themes\&lt;theme&gt;, and
+/// the step's own folder is written in the build folder.
+///   ThemeManiaBuilder info|artwork|skin|cursor|icons|edge|opus|chrome|firefox|vscode|notepadpp|lockscreen|screensaver &lt;build folder&gt;
+/// The skin uses the artwork and a still of the backdrop, so those steps go first. For a theme the user made there are also:
+///   ThemeManiaBuilder backdrop &lt;build folder&gt; [--render]      the backdrop, from the user's picture or video
+///   ThemeManiaBuilder sound-script &lt;build folder&gt;             names the Python script that makes its sounds
 ///
 /// The icons of this PC's own programs alone, which Setup-Theme.ps1 collects on a PC the theme was not built on:
 ///   ThemeManiaBuilder app-icons &lt;build folder&gt;
@@ -21,6 +27,12 @@ namespace ThemeMania.Builder;
 /// Windows Terminal: its settings with the theme added, written to another file.
 ///   ThemeManiaBuilder terminal &lt;build folder&gt; &lt;settings.json in&gt; &lt;settings.json out&gt;
 ///
+/// The catalogue of themes for the other Mania programs (see Catalogue): written to their shared folder, or to a file.
+///   ThemeManiaBuilder catalogue &lt;library&gt; [--out &lt;file&gt;] [--shipped] [--suite-theme &lt;slug&gt;]
+///
+/// Anything the app can ask (see Calls), for tests: the arguments are a file of JSON.
+///   ThemeManiaBuilder call &lt;library&gt; &lt;name&gt; &lt;arguments.json&gt;
+///
 /// Putting a built part in place. It says what it does, then one last line: RESULT {"status", "note", "manual", "notes"}.
 ///   ThemeManiaBuilder install chrome|firefox|vscode|notepadpp|lockscreen|screensaver --library &lt;folder&gt; --theme &lt;slug&gt;
 ///                     --backup &lt;folder&gt; [--dry-run] [--running "name,name"] [--report &lt;file&gt;] [--monitors all|primary]
@@ -30,6 +42,7 @@ public static class Program
 {
     public static IReadOnlyDictionary<string, Func<Palette, IStep>> Steps { get; } = new Dictionary<string, Func<Palette, IStep>>
     {
+        ["info"] = p => new ThemeFacts(p),
         ["artwork"] = p => new Art.Artwork(p),
         ["skin"] = p => new Skin.WindowSkin(p),
         ["cursor"] = p => new Art.CursorTheme(p),
@@ -68,22 +81,32 @@ public static class Program
             {
                 case [var step, var build] when Steps.TryGetValue(step, out var make):
                     build = Path.GetFullPath(build);
-                    make(Palette.Load(Path.Combine(build, "palette.json"))).Build(build, print);
+                    make(ThemeLibrary.PaletteFor(build)).Build(build, print);
                     return 0;
+                case ["backdrop", var build, .. var how] when how is [] or ["--render"]:
+                    new UserBackdrop(new(Output.Library(Path.GetFullPath(build))), Path.GetFileName(Path.GetFullPath(build))).Build(print, render: how.Length > 0);
+                    return 0;
+                case ["sound-script", var build]:
+                    print(ThemeBuild.SoundScript(new(Output.Library(Path.GetFullPath(build))), Path.GetFileName(Path.GetFullPath(build))));
+                    return 0;
+                case ["catalogue", var library, .. var more]:
+                    return WriteCatalogue(new(new ThemeLibrary(library)), more, print);
+                case ["call", var library, var name, var file]:
+                    return Answer(new(library), name, JsonNode.Parse(File.ReadAllText(file))!.AsObject(), print);
                 case ["app-icons", var build]:
                     build = Path.GetFullPath(build);
-                    new Art.AppIcons(Palette.Load(Path.Combine(build, "palette.json"))).Build(build, print);
+                    new Art.AppIcons(ThemeLibrary.PaletteFor(build)).Build(build, print);
                     return 0;
                 case ["terminal", var build, var from, var to]:
-                    TerminalTheme.Add(Palette.Load(Path.Combine(build, "palette.json")), from, to);
+                    TerminalTheme.Add(ThemeLibrary.PaletteFor(build), from, to);
                     print($"written {to}");
                     return 0;
                 case ["steam", var build, var steam]:
                     build = Path.GetFullPath(build);
-                    new SteamTheme(Palette.Load(Path.Combine(build, "palette.json"))).Build(build, steam, print);
+                    new SteamTheme(ThemeLibrary.PaletteFor(build)).Build(build, steam, print);
                     return 0;
                 case ["steam-select", var build, var config]:
-                    new SteamTheme(Palette.Load(Path.Combine(build, "palette.json"))).Select(config);
+                    new SteamTheme(ThemeLibrary.PaletteFor(build)).Select(config);
                     return 0;
                 case ["install", var part, .. var more] when Parts.TryGetValue(part, out var install) && Options(more) is { Library: not "", Theme: not "", Backup: not "" } options:
                     return Install(options, install, print);
@@ -96,9 +119,41 @@ public static class Program
         catch (Exception e)
         {
             print($"{args[0]}: {e.Message}");                       // standard output: the last lines of it are what a build shows
-            Console.Error.WriteLine(e);
+            if (e is not ThemeException) Console.Error.WriteLine(e);
             return 1;
         }
+    }
+
+    private static int WriteCatalogue(Catalogue catalogue, string[] more, Action<string> print)
+    {
+        var (to, suite, shipped) = ((string?)null, (string?)null, false);
+        for (int i = 0; i < more.Length; i++)
+        {
+            if (more[i] == "--shipped") shipped = true;
+            else if (more[i] == "--out" && i + 1 < more.Length) to = more[++i];
+            else if (more[i] == "--suite-theme" && i + 1 < more.Length) suite = more[++i].ToLowerInvariant();
+            else throw new ArgumentException($"{more[i]} is not known, or has no value");
+        }
+        print($"wrote {catalogue.Write(to, shipped, print)}");
+        if (suite == null) return 0;
+        catalogue.SetSuiteTheme(suite);
+        print($"the suite's theme is {suite}");
+        return 0;
+    }
+
+    private static int Answer(ThemeLibrary library, string name, JsonObject args, Action<string> print)
+    {
+        var python = Environment.GetEnvironmentVariable("THEME_PYTHON") is { Length: > 0 } packaged ? new Python(packaged, "--run-script") : new Python(OperatingSystem.IsWindows() ? "python" : "python3");
+        var calls = new Calls(library, python, (call, _, _, _) => throw new ThemeException($"{call} is answered by the engine's Python, which only the app runs"));
+        if (!calls.Has(name)) throw new ThemeException($"there is no call named {name}");
+        using var stop = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, pressed) =>
+        {
+            pressed.Cancel = true;
+            stop.Cancel();
+        };
+        print("RESULT " + (calls.Answer(name, args, (what, data) => print($"{what} {data.ToJsonString()}"), stop.Token)?.ToJsonString() ?? "null"));
+        return 0;
     }
 
     private static int Install(InstallOptions options, Func<InstallRun, InstallResult> part, Action<string> print)

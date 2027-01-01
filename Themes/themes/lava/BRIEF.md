@@ -48,7 +48,7 @@ a frame.
 
 ## Files
 
-- `themes\lava\theme.py`: palette (options A and B until approval)
+- `themes\lava\theme.jsonc`: palette (options A and B until approval)
 - `themes\lava\blender\scene.py`: the backdrop (using `engine\blender\bltools.py`)
 - `themes\lava\sounds.py`
 - `shared\assets\lava\`: textures, listed in `shared\assets\ASSETS.md`

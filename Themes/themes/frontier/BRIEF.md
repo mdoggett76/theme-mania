@@ -52,7 +52,7 @@ seamless 40-second loop (1,200 frames at 30 fps, 2560×1440).
 
 ## Files
 
-- `themes\frontier\theme.py`: palette (after approval)
+- `themes\frontier\theme.jsonc`: palette (after approval)
 - `themes\frontier\backdrop.py`: calls `engine\blender\run.py frontier …`
 - `themes\frontier\blender\scene.py`: using `engine\blender\bltools.py`
 - `themes\frontier\sounds.py`

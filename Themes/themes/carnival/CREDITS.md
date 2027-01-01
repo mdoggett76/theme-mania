@@ -37,10 +37,10 @@ Coaster, Bumper Cars, Swans Roundabout, Ticket Booth, Popcorn Cart) were downloa
 builds its own in code (`blender/tent.py`, `rides.py`, `props.py`) and never opens those files (checked 29 Dec 2026:
 the only file the scene imports from `shared/assets` is the Mixamo motion, in `blender/mocap.py`). So no Creative
 Commons Attribution credit is owed for Carnival. If a later version does use one of them, add its author, title,
-licence and link here and to `CREDITS` in `theme.py` (the list is in `shared/assets/carnival/DOWNLOAD-LIST.md`).
+licence and link here and to `CREDITS` in `theme.jsonc` (the list is in `shared/assets/carnival/DOWNLOAD-LIST.md`).
 
 ## Where the credits are shown
 
-Theme Mania shows a short version when Carnival is selected: `CREDITS_NOTE` and `CREDITS` in `theme.py` go into
+Theme Mania shows a short version when Carnival is selected: `CREDITS_NOTE` and `CREDITS` in `theme.jsonc` go into
 `build/carnival/theme.json` ("credits"), which the app's `show_credits` reads. It names MakeHuman and MPFB with
 thanks and says the movement is Mixamo's; none of the three requires a credit.

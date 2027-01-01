@@ -32,7 +32,7 @@ public class Builders : IDisposable
             var p = new Builder.Palette(theme!["palette"]!.AsObject());
             Checks(64, 36).SavePng(Path.Combine(build, "backdrop", p.BackdropStill));
             File.WriteAllText(Path.Combine(build, "palette.json"), theme!["palette"]!.ToJsonString());
-            foreach (string step in Builder.Program.Steps.Keys.Except(["artwork", "skin", "cursor", "icons"])) Assert.Equal(0, Builder.Program.Main([step, build]));
+            foreach (string step in Builder.Program.Steps.Keys.Except(["info", "artwork", "skin", "cursor", "icons"])) Assert.Equal(0, Builder.Program.Main([step, build]));
             theme["files"] = new JsonObject(Directory.EnumerateFiles(build, "*", SearchOption.AllDirectories)
                 .Select(f => (Name: Path.GetRelativePath(build, f).Replace('\\', '/'), File: f)).Where(f => f.Name != "palette.json" && !f.Name.StartsWith("backdrop/") && !IsPicture(f.Name))
                 .OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => KeyValuePair.Create(f.Name, (JsonNode?)Sum(f.File))));

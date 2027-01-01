@@ -22,8 +22,8 @@ each Sketchfab page when it was downloaded (28 Dec 2026). Check those four pages
 ## Where the credits are shown
 
 Theme Mania lists these five models (animal, title, author, link to the model's page, link to the licence) when
-Jurassic is selected: `CREDITS_NOTE`, `CREDITS` and `CREDITS_LICENCE_URL` in `theme.py` go into
-`build/jurassic/theme.json` ("credits"), which the app's `show_credits` reads. This file and `theme.py` are both in
+Jurassic is selected: `CREDITS_NOTE`, `CREDITS` and `CREDITS_LICENCE_URL` in `theme.jsonc` go into
+`build/jurassic/theme.json` ("credits"), which the app's `show_credits` reads. This file and `theme.jsonc` are both in
 the installed app (`themes/jurassic/`). The model files themselves are never packaged.
 
 ## What was changed

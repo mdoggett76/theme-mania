@@ -103,10 +103,13 @@ public sealed class FakeEngine : IEngine
         Say("picture_size", new[] { 3840, 2160 });
         Say("delete_theme", null);
         Say("wallpaper_prompt", "A calm sea. A wide 16:9 desktop wallpaper.");
-        Say("hello", new
+        Say("creator", new
         {
             library = Path.GetTempPath(), default_seeds = Seeds, picture_types = new[] { ".png", ".jpg" }, video_types = new[] { ".mp4" },
             effects = new[] { "drift", "rain", "snow", "embers", "fog", "clouds", "twinkle", "shimmer" },
+        });
+        Say("hello", new
+        {
             providers = new object[]
             {
                 new { id = "claude", name = "Claude", key_page = "https://x.example/keys", needs_key = true, choice = "Claude (Anthropic)", hint = "A hint about Claude." },

@@ -36,7 +36,7 @@ What the user may have to do in GG
     the same time, the lights may not follow the theme. That part is GG's behaviour and is not documented.
 
 Used from the app
-    keeper = rgb_gamesense.apply("mountains")      # or a theme_maker Palette, seeds, or three colours
+    keeper = rgb_gamesense.apply("mountains")      # or a palette, seeds, or three colours
     ...
     rgb_gamesense.apply("lava")                    # theme changed: the same Keeper carries on with new colours
     ...
@@ -167,7 +167,7 @@ def _mix(a, b, t):
 
 
 def find_library():
-    """The folder holding themes\\: the one the app names, beside the packaged engine, or this repository (as theme_maker._find_library)."""
+    """The folder holding themes\\: the one the app names, beside the packaged engine, or this repository."""
     named = os.environ.get("THEME_MANIA_LIBRARY")
     if named and os.path.exists(os.path.join(named, "Setup-Theme.ps1")):
         return named
@@ -180,38 +180,34 @@ def find_library():
 
 
 def theme_slugs(library=None):
-    themes = os.path.join(library or find_library(), "themes")
+    """The themes whose colours are known: those with a build\\<slug>\\palette.json."""
+    build = os.path.join(library or find_library(), "build")
     try:
-        return sorted(d for d in os.listdir(themes) if os.path.isfile(os.path.join(themes, d, "theme.py")))
+        return sorted(d for d in os.listdir(build) if os.path.isfile(os.path.join(build, d, "palette.json")))
     except OSError:
         return []
 
 
 def theme_colours(slug, library=None):
-    """A theme's primary accent, gradient end and surface, read from themes\\<slug>\\theme.py the way the engine
-    reads it (GREEN, GRAD_END or else RED, BG_2). The file is run but nothing is written beside it."""
+    """A theme's primary accent, gradient end and surface, from the build\\<slug>\\palette.json that ThemeManiaBuilder
+    writes. The app works them out itself and passes the three colours."""
     slug = str(slug).strip().lower()
-    path = os.path.join(library or find_library(), "themes", slug, "theme.py")
+    path = os.path.join(library or find_library(), "build", slug, "palette.json")
     if not slug or os.path.basename(slug) != slug or not os.path.isfile(path):
-        raise ValueError(f"There is no theme called '{slug}'. Themes: {', '.join(theme_slugs(library)) or 'none'}")
-    with open(path, encoding="utf-8-sig") as f:
-        source = f.read()
-    names = {"__name__": f"theme_{slug}", "__file__": path}
-    exec(compile(source, path, "exec"), names)          # as engine\theme.py loads it; no .pyc is written
-    return colours_from(names)
+        raise ValueError(f"The colours of '{slug}' are not known. Themes: {', '.join(theme_slugs(library)) or 'none'}")
+    with open(path, encoding="utf-8") as f:
+        return colours_from(json.load(f)["values"])
 
 
 def colours_from(source, library=None):
     """dict(primary, secondary, surface) of (r, g, b) from any of:
         a theme slug ("mountains");
-        a palette by the engine's names (a theme_maker Palette, a theme module or its dict):
+        a palette by the engine's names (the values of a palette.json):
             GREEN, GRAD_END (or RED), BG_2 (or BG_1);
         seeds or plain colours: primary, secondary, surface, each "#RRGGBB" or (r, g, b);
         a sequence of three colours: primary, secondary, surface."""
     if isinstance(source, str):
         return theme_colours(source, library)
-    if not isinstance(source, dict) and not isinstance(source, (list, tuple)):
-        source = vars(source)                            # a theme module
     if isinstance(source, (list, tuple)):
         if len(source) != 3:
             raise ValueError("give three colours: primary, secondary, surface")
@@ -464,7 +460,7 @@ _keeper_lock = threading.Lock()
 def apply(palette_or_colours, *, running=True, **options):
     """Light the SteelSeries devices in a theme's colours and keep them so. Returns the Keeper.
 
-    palette_or_colours   a theme slug, a theme_maker Palette, seeds, or three colours (see colours_from)
+    palette_or_colours   a theme slug, a palette, seeds, or three colours (see colours_from)
     running              True (default): start, or carry on with, the background Keeper.
                          A callable: the same, and the Keeper stops by itself once it returns False.
                          False: register and send once only, with no thread; GG lets go of the lights about

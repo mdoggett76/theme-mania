@@ -42,6 +42,6 @@ or switch on and off once per loop.
 
 ## Files
 
-- `themes\aurora\theme.py`: palette (options A and B until approval)
+- `themes\aurora\theme.jsonc`: palette (options A and B until approval)
 - `themes\aurora\blender\scene.py`: the backdrop
 - `themes\aurora\sounds.py`

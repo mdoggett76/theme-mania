@@ -11,7 +11,8 @@ Install the ones you use. The script skips anything that isn't installed.
 | App | Notes |
 |---|---|
 | Stardock WindowBlinds 11, DeskScapes, CursorFX, Fences, Start11 | skin, backdrop, cursor, desktop fences, Start menu |
-| Python 3 + Pillow + numpy | `winget install Python.Python.3.12`, then `python -m pip install pillow numpy` |
+| Theme Mania, or the .NET 10 SDK | the theme engine: the app brings it; without the app it is made from this folder with `winget install Microsoft.DotNet.SDK.10` |
+| Python 3 + Pillow + numpy | only needed to rebuild the sounds and backdrops: `winget install Python.Python.3.12`, then `python -m pip install pillow numpy` |
 | ffmpeg | only needed to rebuild the videos: `winget install Gyan.FFmpeg` |
 | Steam + Millennium | start Steam once and sign in. Then run `shared\downloads\millennium\MillenniumInstaller-Windows.exe` and start Steam once more |
 | Windows Terminal | open it once so it creates its settings |

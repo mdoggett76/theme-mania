@@ -12,8 +12,18 @@ public sealed class AppIcons(Palette p) : IStep
     /// <summary>The list of the collected icons: the library's own, or the one THEME_ICON_SRC names.</summary>
     public static string List(string build) => Path.Combine(Source(build), "shortcuts.json");
 
-    private static string Source(string build) =>
-        Environment.GetEnvironmentVariable("THEME_ICON_SRC") is { Length: > 0 } folder ? folder : Path.Combine(Output.Library(build), "shared", "icons");
+    /// <summary>
+    /// The folder THEME_ICON_SRC names, or else the library's own. On a PC the library was not made on, its icons are of no use:
+    /// there, the ones that Setup-Theme.ps1 has collected on this PC are taken, if it has.
+    /// </summary>
+    private static string Source(string build)
+    {
+        if (Environment.GetEnvironmentVariable("THEME_ICON_SRC") is { Length: > 0 } folder) return folder;
+        string own = Path.Combine(Output.Library(build), "shared", "icons"), machine = Path.Combine(own, "machine.txt");
+        string here = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ThemeMania", "icons");
+        bool mine = File.Exists(machine) && File.ReadAllText(machine).Trim() == (Environment.GetEnvironmentVariable("COMPUTERNAME") ?? "");
+        return !mine && File.Exists(Path.Combine(here, "shortcuts.json")) ? here : own;
+    }
 
     public void Build(string build, Action<string> say)
     {

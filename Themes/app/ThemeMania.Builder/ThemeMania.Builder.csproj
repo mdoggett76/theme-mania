@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The part of the theme engine that is C#: Build-Theme.ps1 runs it for the steps it has (see Program.cs). The
-       package carries it beside ThemeMania.exe, where it shares the app's own copy of .NET. -->
+  <!-- The theme engine, but for what is Python (see Program.cs). The app uses its classes; Build-Theme.ps1 and
+       Setup-Theme.ps1 run it as a program, which the package carries beside ThemeMania.exe, sharing its copy of .NET. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>

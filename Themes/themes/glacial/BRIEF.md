@@ -49,7 +49,7 @@ simulation, so it loops exactly.
 
 ## Files
 
-- `themes\glacial\theme.py`: palette (options A and B until approval)
+- `themes\glacial\theme.jsonc`: palette (options A and B until approval)
 - `themes\glacial\blender\scene.py`: the backdrop
 - `themes\glacial\sounds.py`
 - `shared\assets\glacial\`: textures, listed in `shared\assets\ASSETS.md`

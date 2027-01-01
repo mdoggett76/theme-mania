@@ -8,7 +8,7 @@ Same look as the 2D original (themes/reactor/backdrop_2d.py): near-black, green 
 two travelling diagonal waves through the grid, 10% of the cells twinkling, five bundles of four strands.
 Rendered with Cycles, so the glowing seams and tubes really light the bevels and the metal tiles reflect them.
 
-Seamless loop (N frames, BACKDROP_FRAMES in theme.py): everything moves by whole-number multiples of
+Seamless loop (N frames, BACKDROP_FRAMES in theme.jsonc): everything moves by whole-number multiples of
 theta = 2*pi*frame/N, and sparks rise a whole number of laps, so frame N == frame 0.
 Built with bmesh, the data API and geometry nodes only: no operators after the camera (see the Aqua notes).
 

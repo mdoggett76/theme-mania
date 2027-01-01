@@ -13,7 +13,7 @@ namespace ThemeMania;
 /// </summary>
 public partial class PreviewWindow : ManiaWindow
 {
-    /// <summary>How much of the backdrop plays, and how smoothly (as previews.py extracts it).</summary>
+    /// <summary>How much of the backdrop plays, and how smoothly (as ThemePreview extracts it).</summary>
     private const int Seconds = 12, FramesASecond = 12;
 
     private readonly IEngine _engine;

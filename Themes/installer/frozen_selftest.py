@@ -12,9 +12,9 @@ NOTHING IS APPLIED TO THE PC, and nothing is downloaded from the internet:
   - the ffmpeg.exe unpacked from the prepared download is hashed, never run
 
 What it does: imports every module the engine uses from inside the exe; checks every import the engine and theme
-scripts make can be met by the exe; runs engine\\motion.py; installs theme files and ffmpeg through assets.py from
-local parts; talks to the engine as the app does (--serve); builds a small user theme with theme_maker through the exe
-as the engine's Python, then deletes it.
+scripts make can be met by the exe; installs theme files and ffmpeg through assets.py from local parts; talks to the
+engine as the app does (--serve); asks ThemeManiaBuilder.exe beside it for colours, a moving picture and a preview, and
+to build a small user theme with the exe as its Python, then deletes it.
 """
 import ast
 import hashlib
@@ -112,7 +112,7 @@ socket.getaddrinfo = _getaddrinfo
 
 # ---------------------------------------------------------------------- 1. every module, from inside the exe
 section("modules inside the exe")
-APP_MODULES = ["assets", "release", "theme_maker", "creator", "previews", "ai_engine", "shared_ai", "rgb_gamesense", "rgb_logitech"]
+APP_MODULES = ["assets", "release", "ai_engine", "shared_ai", "rgb_gamesense", "rgb_logitech"]
 OTHER = ["numpy", "PIL.Image", "PIL.ImageFilter", "PIL.ImageFont", "PIL.ImageDraw", "PIL.ImageChops",
          "PIL.ImageOps", "PIL.ImageColor", "PIL.PngImagePlugin", "PIL.JpegImagePlugin",
          "PIL.BmpImagePlugin", "PIL.IcoImagePlugin", "PIL.WebPImagePlugin", "PIL.GifImagePlugin",
@@ -152,8 +152,6 @@ for f in app_sources:
         wanted.setdefault(name, []).append(f)
 lost = {}
 for name in sorted(wanted):
-    if name == "motion":                               # engine\motion.py: loaded from the engine folder (below)
-        continue
     try:
         importlib.import_module(name)
     except Exception as e:  # noqa: BLE001
@@ -192,30 +190,48 @@ check(not missing, f"{len(scripts)} scripts: every module they import is in the 
 for k, v in missing.items():
     print(f"        missing {k}: {', '.join(v)}")
 
-# ---------------------------------------------------------------------- 3. engine\motion.py
-section("engine\\motion.py")
+# ---------------------------------------------------------------------- 3. the theme engine beside the app
+section("ThemeManiaBuilder.exe")
+BUILDER = os.path.join(os.path.dirname(EXE_DIR), "ThemeManiaBuilder.exe")
+os.environ["THEME_PYTHON"] = sys.executable            # as the app does: the sound scripts run in this exe
 from PIL import Image                                  # noqa: E402
 
-import theme_maker as m                                # noqa: E402
-
-check(os.path.normcase(m.LIB) == os.path.normcase(LIBRARY), "theme_maker's library is the self-test copy", m.LIB)
 PICTURE = os.path.join(TMP, "picture.png")
-src_pic = os.path.join(LIBRARY, "build", "glacial", "backdrop", "still_0300.png")
-im = Image.open(src_pic).convert("RGB").resize((640, 360))
-im.save(PICTURE)
+Image.open(os.path.join(SRC_LIB, "build", "glacial", "backdrop", "still_0300.png")).convert("RGB").resize((640, 360)).save(PICTURE)
 
 
-def run_motion():
-    if m.ENGINE not in sys.path:
-        sys.path.insert(0, m.ENGINE)                   # as engine_host does
-    import motion
-    check(os.path.normcase(motion.__file__).startswith(os.path.normcase(m.ENGINE)), "motion.py loads from the package's engine folder")
-    mo = motion.Motion(PICTURE, list(m.EFFECTS), 4, 15, (480, 270), 0.5)
-    a, b = mo.frame(0), mo.frame(mo.N // 2)
-    check(a.size == (480, 270) and a.tobytes() != b.tobytes(), f"Motion draws frames with all {len(m.EFFECTS)} effects ({mo.N} frames in the loop)")
+def engine(call, happened=None, **args):
+    """what the app asks of the theme engine, asked of the program beside it"""
+    file = os.path.join(TMP, "arguments.json")
+    with open(file, "w", encoding="utf-8") as f:
+        json.dump(args, f)
+    p = subprocess.Popen([BUILDER, "call", LIBRARY, call, file], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, encoding="utf-8", errors="replace")
+    lines = []
+    for line in p.stdout:
+        lines.append(line.rstrip())
+        if happened:
+            happened(lines[-1])
+    if p.wait() or not lines[-1].startswith("RESULT "):
+        raise RuntimeError(f"{call}: " + "\n".join(lines[-25:]))
+    return json.loads(lines[-1][7:])
 
 
-attempt("engine\\motion.py runs", run_motion)
+def drawing():
+    creator = engine("creator")
+    check("TINT_EDGE" in engine("expand", seeds=creator["default_seeds"])["palette"], "it works out a palette")
+    shots = []
+    for effects in ([], creator["effects"]):
+        shots.append(os.path.join(TMP, f"still{len(shots)}.png"))
+        engine("backdrop_still", path=PICTURE, out=shots[-1], effects=effects, seconds=4)
+    a, b = (Image.open(s).convert("RGB") for s in shots)
+    check(a.size == b.size == (480, 270) and a.tobytes() != b.tobytes(), f"it draws a picture with all {len(creator['effects'])} kinds of motion")
+    sizes = dict(view=[832, 468], emblem=37, task_icon=28, desk_icon=46, pointer=34)
+    got = engine("preview", slug="glacial", sizes=sizes, out=os.path.join(TMP, "preview"))
+    check(os.path.isfile(got["files"]["backdrop"]) and got["files"]["task"], "it makes the pieces of a preview")
+
+
+attempt("the theme engine answers", drawing)
 
 # ---------------------------------------------------------------------- 4. theme files and ffmpeg through assets.py
 section("downloads, from the parts on this disk (file://)")
@@ -255,20 +271,14 @@ attempt("theme files install from local parts", theme_downloads)
 
 
 def ffmpeg_download():
-    import creator
-    items = creator.ffmpeg_items(FILES)
-    if not check(len(items) == 1 and items[0]["kind"] == "zip", "theme_files.json has a tools/ffmpeg entry that ensure_ffmpeg accepts"):
+    items = FILES["tools"]["ffmpeg"]
+    if not check(len(items) == 1 and items[0]["kind"] == "zip" and items[0]["dest"] == "ffmpeg", "theme_files.json has ffmpeg as one zip"):
         return
     lib = os.path.join(TMP, "ffmpeg_lib")
     os.makedirs(lib)
-    real = m.find_ffmpeg
-    m.find_ffmpeg = lambda: None                       # as on a PC with no ffmpeg
     seen = []
-    try:
-        exe = creator.ensure_ffmpeg(lambda d, t: seen.append((d, t)), theme_files=FILES, library=lib, repo="nobody/nothing")
-    finally:
-        m.find_ffmpeg = real
-    check(os.path.normcase(exe) == os.path.normcase(os.path.join(lib, "ffmpeg", "ffmpeg.exe")), "ensure_ffmpeg puts ffmpeg.exe in <library>\\ffmpeg")
+    assets.install_item("nobody/nothing", lib, items[0], lambda d, t: seen.append((d, t)))
+    exe = os.path.join(lib, "ffmpeg", "ffmpeg.exe")
     with zipfile.ZipFile(os.path.join(SRC_LIB, "shared", "tools", "ffmpeg", "ffmpeg.zip")) as z:
         want = hashlib.sha256(z.read("ffmpeg.exe")).hexdigest()
     check(sha(exe) == want, "the unpacked ffmpeg.exe is byte for byte the one in the prepared zip (hashed, not run)")
@@ -299,12 +309,7 @@ def talk():
             if "event" not in m_:
                 return m_.get("result", m_)
     hello = ask(1, "hello")
-    check(os.path.normcase(hello["library"]) == os.path.normcase(LIBRARY), "it works on the library in the copy", hello["library"])
-    got_ = ask(2, "expand", seeds=hello["default_seeds"])
-    check("TINT_EDGE" in got_["palette"], "it works out a palette")
-    sizes = dict(view=[832, 468], emblem=37, task_icon=28, desk_icon=46, pointer=34)
-    got_ = ask(3, "preview", slug="glacial", sizes=sizes, out=os.path.join(TMP, "preview"))
-    check(os.path.isfile(got_["files"]["backdrop"]) and got_["files"]["task"], "it makes the pieces of a preview")
+    check(len(hello["providers"]) > 3 and hello["protocol"] == 1, "it says which AI services there are")
     check(isinstance(ask(4, "ai_state"), dict), "it knows the state of the AI")
     p.stdin.close()
     check(p.wait(30) == 0, "it ends when the app goes")
@@ -320,43 +325,31 @@ else:
     section("a small user theme, built through the exe as the engine's Python")
 
     def build():
-        slug = m.slug_for(NAME)
-        if m.is_user_theme(slug):
-            m.delete_theme(slug)
-        ff = m.find_ffmpeg()
-        check(bool(ff), "ffmpeg is on this PC for the build (the installed one on PATH; the downloaded zip is not used)", str(ff))
-        seeds = m.seeds_from_picture(PICTURE)
-        check(set(m.SEED_NAMES) <= set(seeds), "colours are taken from a picture")
-        slug = m.create_theme(NAME, seeds, {"picture": PICTURE})
-        check(os.path.exists(os.path.join(LIBRARY, "themes", slug, "user_theme.json")), f"the theme is written into the copy ({slug})")
-        env = m.build_env()
-        check(os.path.normcase(env.get("THEME_PYTHON", "")) == os.path.normcase(sys.executable), "the build's Python is the exe itself")
-        check(os.path.isfile(env.get("THEME_BUILDER", "")), "the builder for the C# steps is beside the app", env.get("THEME_BUILDER", ""))
+        creator = engine("creator")
+        check(bool(engine("ffmpeg")["path"]), "ffmpeg is on this PC for the build (the installed one on PATH; the downloaded zip is not used)")
+        seeds = engine("seeds_from_picture", path=PICTURE)
+        check(set(creator["default_seeds"]) <= set(seeds), "colours are taken from a picture")
         t0 = time.time()
-        lines = []
-        try:
-            r = m.build_theme(slug, progress=lambda i, n, text: print(f"        [{i}/{n}] {text}", flush=True), log=lines.append)
-        except m.BuildError as e:
-            print("\n".join("        " + ln for ln in lines[-40:]))
-            check(False, "every build step finishes", str(e)[:600])
-            return slug
-        check(True, f"all {len(m.STEPS)} build steps finished ({time.time() - t0:.0f} s)")
+        r = engine("make_theme", lambda line: print("        " + line[:150], flush=True) if line.startswith("progress") else None,
+                   name=NAME, seeds=seeds, backdrop={"picture": PICTURE, "seconds": 4}, description="", tags=None, replace=False)
+        slug = r["slug"]
+        check(True, f"every build step finished ({time.time() - t0:.0f} s)")
+        check(os.path.exists(os.path.join(LIBRARY, "themes", slug, "user_theme.json")), f"the theme is written into the copy ({slug})")
         check(not r["missing"], "everything installing needs was built", ", ".join(r["missing"]))
-        check(r["contrast_ok"] is True, "the contrast check ran through the exe and passed", "\n".join(r["contrast"][-6:]))
-        b = r["build"]
-        wba = os.path.join(b, f"{NAME}.wba")
+        check(r["contrast_ok"] is True, "the contrast check passed")
+        wba = os.path.join(LIBRARY, "build", slug, f"{NAME}.wba")
         if os.path.exists(wba):
             fonts = [n for n in zipfile.ZipFile(wba).namelist() if n.lower().endswith((".ttf", ".otf", ".ttc", ".fon"))]
             check(not fonts, "the built skin carries no font files", ", ".join(fonts))
         scr = os.path.join(LIBRARY, "shared", "screensaver", "ThemeMania.scr")
         check(os.path.exists(scr), "the screensaver program is still in place")
         z = os.path.join(TMP, "export.tmtheme")
-        attempt("export", lambda: (m.export_theme(slug, z), check(os.path.getsize(z) > 1000, "the theme exports to a file")))
+        attempt("export", lambda: (engine("export_theme", slug=slug, file=z), check(os.path.getsize(z) > 1000, "the theme exports to a file")))
         return slug
 
     slug = attempt("the user-theme build", build)
     if slug:
-        attempt("delete", lambda: (m.delete_theme(slug), check(
+        attempt("delete", lambda: (engine("delete_theme", slug=slug), check(
             not os.path.exists(os.path.join(LIBRARY, "themes", slug)) and not os.path.exists(os.path.join(LIBRARY, "build", slug)),
             "the test theme and its build are deleted again")))
 

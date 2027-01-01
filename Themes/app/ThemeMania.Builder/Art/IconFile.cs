@@ -31,6 +31,16 @@ public static class IconFile
         foreach (var png in pngs) file.Write(png);
     }
 
+    /// <summary>An icon as a picture this large, made from the size in the file that is nearest above (or else the largest).</summary>
+    public static Layer Load(string path, int size)
+    {
+        byte[] file = File.ReadAllBytes(path);
+        var kept = Enumerable.Range(0, BitConverter.ToUInt16(file, 4)).Select(i => 6 + 16 * i)
+            .Select(at => (Width: file[at] == 0 ? 256 : file[at], Length: BitConverter.ToInt32(file, at + 8), Start: BitConverter.ToInt32(file, at + 12))).OrderBy(p => p.Width).ToList();
+        var nearest = kept.FirstOrDefault(p => p.Width >= size) is { Length: > 0 } above ? above : kept[^1];
+        return Layer.Read(file.AsSpan(nearest.Start, nearest.Length).ToArray()).Resize(size, size);
+    }
+
     /// <summary>An overview of icons, two beside each other, with their names and a few of their sizes.</summary>
     public static void Overview(string path, IReadOnlyList<(string Name, IReadOnlyList<Layer> Pictures)> icons)
     {

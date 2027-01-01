@@ -202,7 +202,7 @@ if (Want 'Fences') {
   $ks = 'HKCU:\Software\Stardock\Fences\Settings'
   $ky = 'HKCU:\Software\Stardock\Fences\Styling'
   if (-not (Test-Path $exe)) { Say '    Fences not installed - skipped' 'Yellow' }
-  elseif (-not $f) { Say "    the $name theme has no Fences colours (FENCES in its theme.py) - skipped" 'Yellow' }
+  elseif (-not $f) { Say "    the $name theme has no Fences colours (FENCES in its theme.jsonc) - skipped" 'Yellow' }
   else {
     # every fence gets the colours of the third of its screen it sits in: left = the main colours, middle / right =
     # FENCES middle / right. A record under Fences\Groups reads

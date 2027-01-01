@@ -5,7 +5,7 @@
 
 Rendered with Cycles (path traced) for real sunlight, hard shadows, metal and the atmosphere's glow.
 
-Seamless loop (N frames, from BACKDROP_FRAMES in theme.py): the Earth and its clouds turn EARTH_TURNS whole times,
+Seamless loop (N frames, from BACKDROP_FRAMES in theme.jsonc): the Earth and its clouds turn EARTH_TURNS whole times,
 debris crosses a whole number of times, every blink/sway is a whole number of cycles, so frame N == frame 0.
 Earth maps: NASA Blue Marble NG (day, relief + bathymetry) and Black Marble 2016 (city lights), public domain
 (shared/assets/frontier/nasa, see shared/assets/ASSETS.md). Clouds are procedural.

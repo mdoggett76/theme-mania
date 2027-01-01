@@ -1,4 +1,4 @@
-﻿# Set the Windows accent to a theme's shades (ACCENT_SHADES in its theme.py): bright shades for switches/links,
+﻿# Set the Windows accent to a theme's shades (ACCENT_SHADES in its theme.jsonc): bright shades for switches/links,
 # dark ones for the Start/taskbar flyouts. Needs WindowBlinds' "Apply Windows accent colour based on the current
 # theme" turned OFF, or WindowBlinds overwrites it.
 #   .\set_accent.ps1 -Theme reactor

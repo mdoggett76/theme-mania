@@ -11,7 +11,7 @@ namespace ThemeMania.Builder;
 /// source is large enough), and lockscreen.json for the LockScreen part of Setup-Theme.ps1.
 ///
 /// Where the picture comes from, first one found:
-///   1. the theme's backdrop still (the one LOCKSCREEN_STILL in theme.py names, else the frame the app themes use)
+///   1. the theme's backdrop still (the one LOCKSCREEN_STILL in theme.jsonc names, else the frame the app themes use)
 ///   2. the same frame taken from the backdrop video with ffmpeg (THEME_FFMPEG, ffmpeg\ffmpeg.exe in the library, or PATH).
 ///      This is also used when the still is smaller than 2560x1440 (made as a quick preview) and the video is not.
 ///   3. any other still_*.png in the backdrop folder

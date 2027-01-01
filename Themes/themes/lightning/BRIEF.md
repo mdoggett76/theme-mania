@@ -65,7 +65,7 @@ that stand for light pollution on the underside of the storm.
 
 ## Files
 
-- `themes\lightning\theme.py`: palette
+- `themes\lightning\theme.jsonc`: palette
 - `themes\lightning\blender\scene.py`: materials, lights, keyframes, render settings (test switches in its docstring)
 - `themes\lightning\blender\town.py`: the land and the town as numpy data
 - `themes\lightning\blender\clouds.py`: the two cloud grids

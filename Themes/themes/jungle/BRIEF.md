@@ -55,7 +55,7 @@ A jungle scene as a seamless 40-second loop (1,200 frames at 30 fps, 2560×1440)
 
 ## Files
 
-- `themes\jungle\theme.py`: palette (after approval)
+- `themes\jungle\theme.jsonc`: palette (after approval)
 - `themes\jungle\backdrop.py`: calls `engine\blender\run.py jungle …`
 - `themes\jungle\blender\scene.py`: the scene, using `engine\blender\bltools.py`
 - `themes\jungle\sounds.py`

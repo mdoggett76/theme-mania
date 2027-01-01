@@ -43,7 +43,7 @@ birds); an owl that lands takes off again before the loop ends.
 
 ## Files
 
-- `themes\nightmare\theme.py`: palette (options A and B until approval)
+- `themes\nightmare\theme.jsonc`: palette (options A and B until approval)
 - `themes\nightmare\blender\scene.py`: the backdrop
 - `themes\nightmare\sounds.py`
 - `shared\assets\nightmare\`: textures and models, listed in `shared\assets\ASSETS.md`
@@ -56,7 +56,7 @@ birds); an owl that lands takes off again before the loop ends.
 - Poly Haven (CC0, downloaded): dead tree trunks, root cluster, pine roots, tree stump, fern, Kloppenheim 02 night HDRI.
 - Sketchfab files are downloaded by the user into `shared\assets\nightmare\models\owl`, `bat` and `deadtree`.
 - **Done 14 Dec 2026:** all three Sketchfab models downloaded and prepared by `themes\nightmare\blender\prep_models.py`
-  into `build\nightmare\blender\models` (owl.blend, bat.blend, tree.blend). Credits still to add to `theme.py` CREDITS
+  into `build\nightmare\blender\models` (owl.blend, bat.blend, tree.blend). Credits still to add to `theme.jsonc` CREDITS
   and a `themes\nightmare\CREDITS.md` when the scene is built.
 - **Scene started 14 Dec 2026:** `themes\nightmare\blender\scene.py` (Cycles, 1,200 frames, about 20 s a frame at
   2560x1440). Moon low on the left (the sky photo's own moon is cut out), mist volume creeping round once a loop,
