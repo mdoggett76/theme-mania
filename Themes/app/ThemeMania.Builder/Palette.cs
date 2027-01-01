@@ -25,7 +25,9 @@ public sealed class Palette
 
     private JsonNode Value(string name) => _values[name] ?? throw new InvalidDataException($"the theme's theme.py has no {name}");
     private string Words(string name) => Value(name).GetValue<string>();
-    private Rgb Colour(string name) => Value(name).AsArray() is var c ? new(c[0]!.GetValue<int>(), c[1]!.GetValue<int>(), c[2]!.GetValue<int>()) : default;
+    private double Number(string name, double? otherwise = null) => _values[name]?.GetValue<double>() ?? otherwise ?? Value(name).GetValue<double>();
+    private Rgb Colour(string name) => Colour(Value(name));
+    private static Rgb Colour(JsonNode value) => value.AsArray() is var c ? new(c[0]!.GetValue<int>(), c[1]!.GetValue<int>(), c[2]!.GetValue<int>()) : default;
 
     public string Slug { get; }
     public string Name => Words("NAME");
@@ -52,10 +54,13 @@ public sealed class Palette
     public Rgb GreenHi => Colour("GREEN_HI");
     public Rgb GreenLo => Colour("GREEN_LO");
     public Rgb Red => Colour("RED");
+    public Rgb RedHi => Colour("RED_HI");
+    public Rgb RedLo => Colour("RED_LO");
     public Rgb GradEnd => Colour("GRAD_END");
     public Rgb GradEndHi => Colour("GRAD_END_HI");
-    public Rgb RedHi => Colour("RED_HI");
+    public Rgb GradEndLo => Colour("GRAD_END_LO");
     public Rgb Warn => Colour("WARN");
+    public Rgb WarnLo => Colour("WARN_LO");
 
     // text
     public Rgb Text => Colour("TEXT");
@@ -63,12 +68,50 @@ public sealed class Palette
     public Rgb TextInactive => Colour("TEXT_INACTIVE");
     public Rgb TextDisabled => Colour("TEXT_DISABLED");
     public Rgb TextOnGreen => Colour("TEXT_ON_GREEN");
+    public Rgb TextOnRed => Colour("TEXT_ON_RED");
     public Rgb TitleText => Colour("TITLE_TEXT");
     public Rgb TitleTextInactive => Colour("TITLE_TEXT_INACTIVE");
     public Rgb UiText => Colour("UI_TEXT");
 
+    // the WindowBlinds skin
+    public Rgb Accent => Colour("ACCENT");
     public Rgb SkinSelection => Colour("SKIN_SELECTION");
+    public Rgb SkinDisabledText => Colour("SKIN_DISABLED_TEXT");
+    public Rgb ProgressSheen => Colour("PROGRESS_SHEEN");
+    public Rgb PreviewBg => Colour("PREVIEW_BG");
+    public string SkinNotes => Words("SKIN_NOTES");
+    public string SkinCategory => Words("SKIN_CATEGORY");
+
+    /// <summary>The theme's name as it is written large: on the skin's loading panel and in the backdrop.</summary>
+    public string Wordmark => _values["WORDMARK"]?.GetValue<string>() ?? Name.ToUpperInvariant();
     public Rgb ScrollThumb => Colour("SCROLL_THUMB");
+
+    // the Windows taskbar, and the title bar's buttons
+    public Rgb TaskbarBg => Colour("TASKBAR_BG");
+    public Rgb TaskbarHover => Colour("TASKBAR_HOVER");
+    public Rgb TaskbarActive => Colour("TASKBAR_ACTIVE");
+    public Rgb CapGreen => Colour("CAP_GREEN");
+    public Rgb CapRed => Colour("CAP_RED");
+
+    /// <summary>How idle title bar buttons look: "plate", "glyph" (no plate), or anything else for plain ones.</summary>
+    public string CaptionStyle => Words("CAPTION_STYLE");
+
+    /// <summary>The Start button's emblem: a name from Art\Emblems.cs.</summary>
+    public string StartEmblem => _values["START_EMBLEM"]?.GetValue<string>() ?? "hexagon";
+
+    /// <summary>Above 1, the middle part of every blend of two colours is narrower.</summary>
+    public double GradientSharp => Number("GRADIENT_SHARP", 1);
+
+    /// <summary>A wash over the left end of the taskbar, for a theme whose first colour is too dark there.</summary>
+    public (Rgb Colour, int Strength)? TaskbarLeftWash =>
+        _values["TASKBAR_LEFT_WASH"] is JsonArray w ? (Colour(w[0]!), w[1]!.GetValue<int>()) : null;
+
+    public Rgb CursorFill => Colour("CURSOR_FILL");
+
+    /// <summary>How the icons of programs take the theme's colours: hues in degrees, and how much colour and light the cool side keeps.</summary>
+    public (double WarmHue, double CoolHue, double SplitHue, double CoolSaturation, double CoolValue, int Direction) Recolour =>
+        (Number("RECOLOR_WARM_HUE"), Number("RECOLOR_COOL_HUE"), Number("RECOLOR_SPLIT_HUE"), Number("RECOLOR_COOL_SAT", 1), Number("RECOLOR_COOL_VALUE", 1),
+         (int)Number("RECOLOR_DIRECTION", 1));
 
     // browsers: the wash of accent over the window frame, in 255ths (at the top, and far from it)
     public double TintEdge => Value("TINT_EDGE").GetValue<double>();

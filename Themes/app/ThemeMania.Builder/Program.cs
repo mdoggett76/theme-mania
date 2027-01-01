@@ -8,7 +8,11 @@ namespace ThemeMania.Builder;
 ///
 /// Build steps: palette.json in the theme's build folder (written by the info step) is read, and the step's own folder is
 /// written beside it.
-///   ThemeManiaBuilder edge|opus|chrome|firefox|vscode|notepadpp|lockscreen|screensaver &lt;build folder&gt;
+///   ThemeManiaBuilder artwork|skin|cursor|icons|edge|opus|chrome|firefox|vscode|notepadpp|lockscreen|screensaver &lt;build folder&gt;
+/// The skin uses the artwork and a still of the backdrop, so those steps go first.
+///
+/// The icons of this PC's own programs alone, which Setup-Theme.ps1 collects on a PC the theme was not built on:
+///   ThemeManiaBuilder app-icons &lt;build folder&gt;
 ///
 /// Steam: the theme is made from the installed Steam's own stylesheets, and then chosen in Millennium's settings.
 ///   ThemeManiaBuilder steam &lt;build folder&gt; &lt;Steam folder&gt;
@@ -26,6 +30,10 @@ public static class Program
 {
     public static IReadOnlyDictionary<string, Func<Palette, IStep>> Steps { get; } = new Dictionary<string, Func<Palette, IStep>>
     {
+        ["artwork"] = p => new Art.Artwork(p),
+        ["skin"] = p => new Skin.WindowSkin(p),
+        ["cursor"] = p => new Art.CursorTheme(p),
+        ["icons"] = p => new Art.SystemIcons(p),
         ["edge"] = p => new EdgeTheme(p),
         ["opus"] = p => new OpusTheme(p),
         ["chrome"] = p => new ChromeTheme(p),
@@ -61,6 +69,10 @@ public static class Program
                 case [var step, var build] when Steps.TryGetValue(step, out var make):
                     build = Path.GetFullPath(build);
                     make(Palette.Load(Path.Combine(build, "palette.json"))).Build(build, print);
+                    return 0;
+                case ["app-icons", var build]:
+                    build = Path.GetFullPath(build);
+                    new Art.AppIcons(Palette.Load(Path.Combine(build, "palette.json"))).Build(build, print);
                     return 0;
                 case ["terminal", var build, var from, var to]:
                     TerminalTheme.Add(Palette.Load(Path.Combine(build, "palette.json")), from, to);

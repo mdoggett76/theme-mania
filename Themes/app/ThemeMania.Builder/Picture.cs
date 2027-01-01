@@ -1,4 +1,5 @@
 using SkiaSharp;
+using ThemeMania.Builder.Drawing;
 
 namespace ThemeMania.Builder;
 
@@ -100,68 +101,6 @@ public sealed class Picture(int width, int height)
         return scaled.Crop((scaled.Width - newWidth) / 2, (scaled.Height - newHeight) / 2, newWidth, newHeight);
     }
 
-    // ---------------------------------------------------------------- resizing: Lanczos, in whole numbers, across and then down
-    private const int Bits = 22;
-
-    public Picture Resize(int newWidth, int newHeight)
-    {
-        var across = newWidth == width ? this : new Picture(newWidth, height);
-        if (across != this)
-        {
-            var weights = Weights(width, newWidth);
-            Parallel.For(0, height, y =>
-            {
-                for (int x = 0; x < newWidth; x++)
-                    Add(_bytes, (y * width + weights[x].First) * Channels, Channels, weights[x].Parts, across._bytes, (y * newWidth + x) * Channels);
-            });
-        }
-        if (newHeight == height) return across;
-        var down = new Picture(newWidth, newHeight);
-        var rows = Weights(height, newHeight);
-        Parallel.For(0, newHeight, y =>
-        {
-            for (int x = 0; x < newWidth; x++)
-                Add(across._bytes, (rows[y].First * newWidth + x) * Channels, newWidth * Channels, rows[y].Parts, down._bytes, (y * newWidth + x) * Channels);
-        });
-        return down;
-    }
-
-    private static void Add(byte[] from, int at, int step, int[] parts, byte[] to, int place)
-    {
-        int r = 1 << Bits - 1, g = r, b = r;
-        foreach (int part in parts)
-        {
-            r += from[at] * part;
-            g += from[at + 1] * part;
-            b += from[at + 2] * part;
-            at += step;
-        }
-        to[place] = (byte)Math.Clamp(r >> Bits, 0, 255);
-        to[place + 1] = (byte)Math.Clamp(g >> Bits, 0, 255);
-        to[place + 2] = (byte)Math.Clamp(b >> Bits, 0, 255);
-    }
-
-    /// <summary>For each new pixel: the first old one that counts towards it, and how much it and those after it count.</summary>
-    private static (int First, int[] Parts)[] Weights(int size, int newSize)
-    {
-        double scale = (double)size / newSize, wide = Math.Max(scale, 1), reach = 3 * wide;
-        var all = new (int, int[])[newSize];
-        for (int i = 0; i < newSize; i++)
-        {
-            double centre = (i + 0.5) * scale;
-            int first = Math.Max(0, (int)(centre - reach + 0.5)), end = Math.Min(size, (int)(centre + reach + 0.5));
-            var parts = new double[end - first];
-            for (int x = 0; x < parts.Length; x++) parts[x] = Lanczos((x + first - centre + 0.5) * (1 / wide));
-            double sum = 0;
-            foreach (double part in parts) sum += part;
-            all[i] = (first, [.. parts.Select(part => part / sum * (1 << Bits)).Select(v => (int)(v < 0 ? v - 0.5 : v + 0.5))]);
-        }
-        return all;
-    }
-
-    private static double Lanczos(double x)
-    {
-        static double Sinc(double v) => v == 0 ? 1 : Math.Sin(v * Math.PI) / (v * Math.PI);
-        return x is >= -3 and < 3 ? Sinc(x) * Sinc(x / 3) : 0;
-    }
+    public Picture Resize(int newWidth, int newHeight) =>
+        new(newWidth, newHeight) { _bytes = Scaling.Resize(_bytes, width, height, Channels, newWidth, newHeight) };
 }

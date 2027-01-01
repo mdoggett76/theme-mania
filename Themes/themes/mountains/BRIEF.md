@@ -101,7 +101,7 @@ The files as published are in `backups\mountains_clouds_20261230-094553\`.
 
 ## Desktop parts (added 29 Dec 2026, built with a stand-in picture; not yet applied to a PC or heard by the owner)
 
-- **Start emblem** (`emblem.py`, `START_EMBLEM = "peak"`): a steep snow-capped peak with a shoulder peak, sunlit on
+- **Start emblem** (`app\ThemeMania.Builder\Art\Emblems.Newer.cs`, `START_EMBLEM = "peak"`): a steep snow-capped peak with a shoulder peak, sunlit on
   the left and alpine blue in shadow, standing above a band of white cloud.
 - **Sounds** (`sounds.py`): small clear bells in yodel-like leaps, an alphorn call with its echo, thin summit wind,
   ice-axe and karabiner taps; G major pentatonic. Errors are rock breaking away and falling.

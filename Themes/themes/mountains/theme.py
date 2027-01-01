@@ -56,7 +56,7 @@ TINT_EDGE = 34
 TINT_FAR = 10
 
 CAPTION_STYLE = "plate"
-START_EMBLEM = "peak"    # a snow-capped peak above a band of cloud (drawn by emblem.py in this folder)
+START_EMBLEM = "peak"    # a snow-capped peak above a band of cloud
 
 # Text / glyphs
 TEXT = (244, 248, 255)    # #F4F8FF

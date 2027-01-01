@@ -471,11 +471,15 @@ theme's colours: the info step writes them to `build\<theme>\palette.json`, whic
 |---|---|---|
 | 1 | Firefox, VS Code and Notepad++ themes, and the colour sums they share | Done 1 Jan 2027: every file the same as from Python, for all 15 themes and 60 made-up user themes |
 | 2 | Windows Terminal, and putting in place the browser and editor themes, the lock screen picture and the screensaver | Done 1 Jan 2027: same results as the Python in 148 made-up set-ups, and the same Terminal settings for all 15 themes |
-| 3 | The first parts with pictures: Steam, Edge, Chrome, Directory Opus, lock screen, screensaver | Done 1 Jan 2027: for all 15 themes and 5 made-up user themes, every text file and every pixel the same as from Python. The icon of the Edge and Chrome themes stays Python (`engine\browser_icon.py`) until the emblems move in part 4 |
-| 4 | Artwork, window skin, cursor and icons | |
+| 3 | The first parts with pictures: Steam, Edge, Chrome, Directory Opus, lock screen, screensaver | Done 1 Jan 2027: for all 15 themes and 5 made-up user themes, every text file and every pixel the same as from Python. The icon of the Edge and Chrome themes followed in part 4 |
+| 4 | Artwork and Start emblems, window skin, cursor and icons | Done 1 Jan 2027, for all 15 themes and 5 made-up user themes. Every pixel of the artwork, the icons and the skin is the same as from Python, except in words (START, the cursor's question mark, the skin's loading panel), which another library draws, and a few pixels of the cursor's spinning ring. The skin was compared on a made-up template, as the real one is not in the repository |
 | 5 | The theme definitions and the catalogue made from them, the theme creator, moving backdrops made from a picture, and previews | |
 
 Blender backdrops and sound scripts stay Python, so the package keeps its Python helper. From part 3 on, pictures
 are written by another library (SkiaSharp, which the app's window already uses), so they are compared by their pixels.
+
+The drawing tools in `ThemeMania.Builder\Drawing` work as Pillow's do (its licence is beside them), so that the artwork
+stays the same to the pixel. A new Start emblem is now a method in `Art\Emblems.Newer.cs`, not an `emblem.py` in the
+theme's folder. Two aids are gone: the moving .gif previews of the cursors and the comparison sheet of recoloured icons.
 
 Each part replaces its Python in the same change, so nothing is kept twice.

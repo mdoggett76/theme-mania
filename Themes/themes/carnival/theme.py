@@ -56,7 +56,7 @@ TINT_EDGE = 34
 TINT_FAR = 10
 
 CAPTION_STYLE = "plate"
-START_EMBLEM = "bigtop"     # a striped big top with a pennant, drawn by this theme's emblem.py
+START_EMBLEM = "bigtop"     # a striped big top with a pennant
 
 # Text / glyphs
 TEXT = (255, 248, 238)    # #FFF8EE

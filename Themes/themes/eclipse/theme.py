@@ -55,7 +55,7 @@ TINT_EDGE = 34
 TINT_FAR = 10
 
 CAPTION_STYLE = "plate"
-START_EMBLEM = "eclipse"    # the eclipsed Sun: corona, bright ring and the diamond (drawn by emblem.py in this folder)
+START_EMBLEM = "eclipse"    # the eclipsed Sun: corona, bright ring and the diamond
 
 # Text / glyphs
 TEXT = (255, 250, 240)    # #FFFAF0

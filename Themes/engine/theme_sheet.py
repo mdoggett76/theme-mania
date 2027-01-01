@@ -5,7 +5,7 @@ title bar, cursors and system icons.
   python engine/theme_sheet.py --variant <artwork dir> "<label>" "<main label>"
         adds a row comparing the caption buttons with another build's artwork (e.g. an alternative close colour)
 
-Needs generate.py, cursors.py, icons.py system and preview.py to have run for the theme.
+Needs Build-Theme.ps1's steps artwork, cursor and icons, and preview.py, to have run for the theme.
 """
 import argparse
 import os

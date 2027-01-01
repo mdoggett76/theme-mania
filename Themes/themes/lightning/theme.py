@@ -56,7 +56,7 @@ TINT_EDGE = 34
 TINT_FAR = 10
 
 CAPTION_STYLE = "plate"
-START_EMBLEM = "bolt"    # a bolt of lightning out of a violet storm cloud (drawn by emblem.py in this folder)
+START_EMBLEM = "bolt"    # a bolt of lightning out of a violet storm cloud
 
 # Text / glyphs
 TEXT = (244, 244, 255)    # #F4F4FF

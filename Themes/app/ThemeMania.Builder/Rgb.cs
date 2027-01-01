@@ -1,3 +1,5 @@
+using ThemeMania.Builder.Drawing;
+
 namespace ThemeMania.Builder;
 
 /// <summary>A colour, and what the builders do with colours. The sums are those of the engine's Python, to the last digit.</summary>
@@ -14,6 +16,9 @@ public readonly record struct Rgb(int R, int G, int B)
         int value = Convert.ToInt32(hex.TrimStart('#')[..6], 16);
         return new(value >> 16, value >> 8 & 255, value & 255);
     }
+
+    /// <summary>The colour, this solid (0 to 255; parts of one are dropped).</summary>
+    public Rgba With(double alpha) => new(R, G, B, (int)alpha);
 
     public static Rgb Mix(Rgb a, Rgb b, double t)
     {

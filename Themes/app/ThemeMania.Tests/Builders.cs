@@ -9,7 +9,7 @@ namespace ThemeMania.Tests;
 /// <summary>
 /// The parts of the theme engine that are C# write what the Python they replaced wrote. Python-output.json holds that, from
 /// the last version of the Python (Theme Mania 3.0.1): the palette of each theme as it then was, and the SHA-256 of every
-/// file made from it (line ends as \n; a zip as the names and contents inside it), but for the pictures. "my-t2" is a made-up user theme with
+/// file made from it (line ends as \n; a zip as the names and contents inside it), but for the pictures (Drawings.cs has those). "my-t2" is a made-up user theme with
 /// words that need escaping. When an output is meant to change, set THEME_MANIA_KEEP=&lt;file&gt; to write the new sums there.
 /// </summary>
 public class Builders : IDisposable
@@ -31,11 +31,10 @@ public class Builders : IDisposable
             Directory.CreateDirectory(Path.Combine(build, "backdrop"));
             var p = new Builder.Palette(theme!["palette"]!.AsObject());
             Checks(64, 36).SavePng(Path.Combine(build, "backdrop", p.BackdropStill));
-            Checks(8, 8).SavePng(Path.Combine(build, "browser_icon.png"));
             File.WriteAllText(Path.Combine(build, "palette.json"), theme!["palette"]!.ToJsonString());
-            foreach (string step in Builder.Program.Steps.Keys) Assert.Equal(0, Builder.Program.Main([step, build]));
+            foreach (string step in Builder.Program.Steps.Keys.Except(["artwork", "skin", "cursor", "icons"])) Assert.Equal(0, Builder.Program.Main([step, build]));
             theme["files"] = new JsonObject(Directory.EnumerateFiles(build, "*", SearchOption.AllDirectories)
-                .Select(f => (Name: Path.GetRelativePath(build, f).Replace('\\', '/'), File: f)).Where(f => f.Name is not ("palette.json" or "browser_icon.png") && !f.Name.StartsWith("backdrop/") && !IsPicture(f.Name))
+                .Select(f => (Name: Path.GetRelativePath(build, f).Replace('\\', '/'), File: f)).Where(f => f.Name != "palette.json" && !f.Name.StartsWith("backdrop/") && !IsPicture(f.Name))
                 .OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => KeyValuePair.Create(f.Name, (JsonNode?)Sum(f.File))));
         }
         if (Environment.GetEnvironmentVariable("THEME_MANIA_KEEP") is { Length: > 0 } keep) File.WriteAllText(keep, now.ToJsonString());
@@ -132,7 +131,7 @@ public class Builders : IDisposable
     public void A_palette_it_cannot_use_stops_the_step_with_the_reason()
     {
         Assert.Equal(1, Builder.Program.Main(["vscode", _folder]));                              // no palette.json
-        Assert.Equal(2, Builder.Program.Main(["skin", _folder]));                                // a step that is still Python
+        Assert.Equal(2, Builder.Program.Main(["sounds", _folder]));                              // a step that is still Python
         var palette = Kept["aqua"]!["palette"]!.DeepClone().AsObject();
         palette["values"]!.AsObject().Remove("LINE");
         Assert.Contains("LINE", Assert.Throws<InvalidDataException>(() => new NotepadTheme(new Builder.Palette(palette)).Build(_folder, _ => { })).Message);
