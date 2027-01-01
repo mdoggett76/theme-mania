@@ -8,7 +8,11 @@ namespace ThemeMania.Builder;
 ///
 /// Build steps: palette.json in the theme's build folder (written by the info step) is read, and the step's own folder is
 /// written beside it.
-///   ThemeManiaBuilder firefox|vscode|notepadpp &lt;build folder&gt;
+///   ThemeManiaBuilder edge|opus|chrome|firefox|vscode|notepadpp|lockscreen|screensaver &lt;build folder&gt;
+///
+/// Steam: the theme is made from the installed Steam's own stylesheets, and then chosen in Millennium's settings.
+///   ThemeManiaBuilder steam &lt;build folder&gt; &lt;Steam folder&gt;
+///   ThemeManiaBuilder steam-select &lt;build folder&gt; &lt;Millennium's config.json&gt;
 ///
 /// Windows Terminal: its settings with the theme added, written to another file.
 ///   ThemeManiaBuilder terminal &lt;build folder&gt; &lt;settings.json in&gt; &lt;settings.json out&gt;
@@ -22,9 +26,14 @@ public static class Program
 {
     public static IReadOnlyDictionary<string, Func<Palette, IStep>> Steps { get; } = new Dictionary<string, Func<Palette, IStep>>
     {
+        ["edge"] = p => new EdgeTheme(p),
+        ["opus"] = p => new OpusTheme(p),
+        ["chrome"] = p => new ChromeTheme(p),
         ["firefox"] = p => new FirefoxTheme(p),
         ["vscode"] = p => new VsCodeTheme(p),
         ["notepadpp"] = p => new NotepadTheme(p),
+        ["lockscreen"] = p => new LockScreenPicture(p),
+        ["screensaver"] = p => new ScreensaverStep(p),
     };
 
     private static IReadOnlyDictionary<string, Func<InstallRun, InstallResult>> Parts { get; } = new Dictionary<string, Func<InstallRun, InstallResult>>
@@ -56,6 +65,13 @@ public static class Program
                 case ["terminal", var build, var from, var to]:
                     TerminalTheme.Add(Palette.Load(Path.Combine(build, "palette.json")), from, to);
                     print($"written {to}");
+                    return 0;
+                case ["steam", var build, var steam]:
+                    build = Path.GetFullPath(build);
+                    new SteamTheme(Palette.Load(Path.Combine(build, "palette.json"))).Build(build, steam, print);
+                    return 0;
+                case ["steam-select", var build, var config]:
+                    new SteamTheme(Palette.Load(Path.Combine(build, "palette.json"))).Select(config);
                     return 0;
                 case ["install", var part, .. var more] when Parts.TryGetValue(part, out var install) && Options(more) is { Library: not "", Theme: not "", Backup: not "" } options:
                     return Install(options, install, print);

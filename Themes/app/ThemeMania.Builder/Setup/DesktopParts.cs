@@ -154,7 +154,12 @@ public static class DesktopParts
         string program = Env("THEME_SCR_PROGRAM") is { Length: > 0 } named ? named : Path.Combine(r.Options.Library, "shared", "screensaver", Ours);
         bool have = File.Exists(program);
         if (!have && r.DryRun) r.Say(@"compile ThemeMania.scr from shared\screensaver\ThemeMania.cs with Windows' own C# compiler");
-        else if (!have) return new("skipped", "the screensaver program is missing and could not be made here");       // Setup-Theme.ps1 tried
+        else if (!have)
+        {
+            have = ScreensaverProgram.Make(r.Options.Library, out string said) && File.Exists(program);
+            r.Say(said);
+            if (!have) return new("skipped", "the screensaver program is missing and could not be made here");
+        }
 
         string target = Path.Combine(Home, Ours);
         bool everywhere = !r.Options.PrimaryMonitor;

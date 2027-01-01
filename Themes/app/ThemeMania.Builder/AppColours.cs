@@ -3,9 +3,8 @@ using static ThemeMania.Builder.Rgb;
 namespace ThemeMania.Builder;
 
 /// <summary>
-/// Colours the browser and editor themes share (Firefox, VS Code, Notepad++), worked out from the theme's palette: the
-/// window surfaces, and a syntax palette for code built from the theme's accents. engine\app_colors.py works out the same
-/// for the Chrome theme, which is still Python: change both together.
+/// Colours the browser and editor themes share (Chrome, Firefox, VS Code, Notepad++), worked out from the theme's palette: the
+/// window surfaces, and a syntax palette for code built from the theme's accents.
 ///
 /// Rules: code text needs 4.5:1 on the editor background (comments 4:1); a colour that is too dark is lifted towards white
 /// just enough. Two kinds of code word must not look the same: when an accent is too close to one already used (or to plain

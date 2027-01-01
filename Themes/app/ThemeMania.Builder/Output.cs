@@ -26,6 +26,12 @@ public static class Output
         return folder;
     }
 
+    /// <summary>A file in the theme's backdrop folder.</summary>
+    public static string Backdrop(string build, string name) => Path.Combine(build, "backdrop", name);
+
+    /// <summary>The library a build folder is in: build\&lt;theme&gt; is two folders down.</summary>
+    public static string Library(string build) => Path.GetFullPath(Path.Combine(build, "..", ".."));
+
     /// <summary>UTF-8 without a mark. The text's line ends become Windows' own, unless others are named.</summary>
     public static void Text(string path, string text, string? newLine = null) => File.WriteAllBytes(path, Utf8(text.ReplaceLineEndings(newLine ?? Environment.NewLine)));
 
@@ -103,12 +109,12 @@ public static class Output
     }
 
     /// <summary>A zip with fixed dates, so that the same theme gives the same file.</summary>
-    public static void Zip(string path, IEnumerable<(string Name, byte[] Data)> files)
+    public static void Zip(string path, IEnumerable<(string Name, byte[] Data)> files, CompressionLevel packing = CompressionLevel.Optimal)
     {
         using var zip = new ZipArchive(File.Create(path), ZipArchiveMode.Create);
         foreach (var (name, data) in files)
         {
-            var entry = zip.CreateEntry(name);
+            var entry = zip.CreateEntry(name, packing);
             entry.LastWriteTime = new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
             using var stream = entry.Open();
             stream.Write(data);

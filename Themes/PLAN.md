@@ -338,8 +338,7 @@ doesn't override. Possible later: test with a shield button in a test window, or
 
 ## Chrome, Firefox, VS Code and Notepad++ themes (added 29 Dec 2026) - built, not yet tried in the real programs
 
-- Builders: `engine\chrome_theme.py`, `firefox_theme.py`, `vscode_theme.py`, `npp_theme.py` (colours shared through
-  `engine\app_colors.py`). Build steps `chrome`, `firefox`, `vscode`, `notepadpp`; outputs in `build\<theme>\chrome_theme`,
+- Builders: in `app\ThemeMania.Builder` (colours shared through `AppColours.cs`). Build steps `chrome`, `firefox`, `vscode`, `notepadpp`; outputs in `build\<theme>\chrome_theme`,
   `firefox`, `vscode`, `notepadpp`. Built for all fifteen themes; the theme creator builds them for user themes too.
 - Setup parts `Chrome`, `Firefox`, `VSCode`, `NotepadPP`; the work is in `app\ThemeMania.Builder\Setup` (`engine\app_install.py` up to 3.0.1)
   (tests: `python -I engine/test_app_install.py`, against made-up folders).
@@ -353,7 +352,7 @@ doesn't override. Possible later: test with a shield button in a test window, or
 
 ## Lock screen picture, screensaver, second screen (added 29 Dec 2026) - built and tested without applying
 
-- Build steps `lockscreen` (`engine\lockscreen.py`) and `screensaver` (`engine\screensaver.py`); outputs
+- Build steps `lockscreen` and `screensaver` (in `app\ThemeMania.Builder`); outputs
   `build\<theme>\lockscreen\lockscreen_2560x1440.jpg` + `lockscreen.json` and `build\<theme>\screensaver\screensaver.json`.
   The picture is the theme's `BACKDROP_STILL` (or `LOCKSCREEN_STILL` if a theme names one; a frame of the video when
   the still is smaller than 2560x1440, as for Flight). A 3840x2160 picture is only made from a user theme's own
@@ -472,12 +471,11 @@ theme's colours: the info step writes them to `build\<theme>\palette.json`, whic
 |---|---|---|
 | 1 | Firefox, VS Code and Notepad++ themes, and the colour sums they share | Done 1 Jan 2027: every file the same as from Python, for all 15 themes and 60 made-up user themes |
 | 2 | Windows Terminal, and putting in place the browser and editor themes, the lock screen picture and the screensaver | Done 1 Jan 2027: same results as the Python in 148 made-up set-ups, and the same Terminal settings for all 15 themes |
-| 3 | The first parts with pictures: Steam, Edge, Chrome, Directory Opus, lock screen, screensaver | |
+| 3 | The first parts with pictures: Steam, Edge, Chrome, Directory Opus, lock screen, screensaver | Done 1 Jan 2027: for all 15 themes and 5 made-up user themes, every text file and every pixel the same as from Python. The icon of the Edge and Chrome themes stays Python (`engine\browser_icon.py`) until the emblems move in part 4 |
 | 4 | Artwork, window skin, cursor and icons | |
 | 5 | The theme definitions and the catalogue made from them, the theme creator, moving backdrops made from a picture, and previews | |
 
-Blender backdrops and sound scripts stay Python, so the package keeps its Python helper. From part 3 on, pictures are
-drawn by another library and will not be the same to the last byte: they are compared by how far their pixels differ.
+Blender backdrops and sound scripts stay Python, so the package keeps its Python helper. From part 3 on, pictures
+are written by another library (SkiaSharp, which the app's window already uses), so they are compared by their pixels.
 
-Each part replaces its Python in the same change, so nothing is kept twice. The one exception for now is
-`engine\app_colors.py`, which the Chrome theme needs until part 3.
+Each part replaces its Python in the same change, so nothing is kept twice.

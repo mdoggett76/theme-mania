@@ -1,6 +1,6 @@
 // ThemeMania.scr - one screensaver for every Theme Mania theme: it plays the applied theme's backdrop video.
 //
-// Built by engine\screensaver.py with the C# compiler that ships with Windows (.NET Framework 4, csc.exe):
+// Built by app\ThemeMania.Builder (ScreensaverStep.cs) with the C# compiler that ships with Windows (.NET Framework 4, csc.exe):
 //     csc /target:winexe /platform:anycpu /out:ThemeMania.scr ThemeMania.cs
 // A .scr is an ordinary program that Windows starts with one of these:
 //     /s            run full screen (what Windows does when the PC has been idle)
@@ -16,7 +16,7 @@
 //     /input        with /w: also close on mouse movement, a key or a click, exactly as /s does (to test that)
 //
 // What to play comes from screensaver.ini beside the program (written by the Screensaver part of Setup-Theme.ps1,
-// engine\win_install.py), so one program serves every theme:
+// by ThemeManiaBuilder.exe), so one program serves every theme:
 //     Theme=Aqua
 //     Video=D:\...\Aqua Backdrop.mp4       the looping backdrop video (optional)
 //     Picture=D:\...\lockscreen_2560x1440.jpg   shown until the video starts, and alone if there is no video

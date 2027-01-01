@@ -31,8 +31,10 @@ public sealed class Palette
     public string Name => Words("NAME");
     public string Author => Words("AUTHOR");
 
+    public string Description => Words("DESCRIPTION");
+
     /// <summary>The theme's description for a program other than WindowBlinds.</summary>
-    public string AppDescription => Words("DESCRIPTION").Replace("WindowBlinds skin", "desktop theme");
+    public string AppDescription => Description.Replace("WindowBlinds skin", "desktop theme");
 
     // surfaces, darkest to lightest, and the lines between them
     public Rgb Bg0 => Colour("BG_0");
@@ -48,6 +50,7 @@ public sealed class Palette
     // accents
     public Rgb Green => Colour("GREEN");
     public Rgb GreenHi => Colour("GREEN_HI");
+    public Rgb GreenLo => Colour("GREEN_LO");
     public Rgb Red => Colour("RED");
     public Rgb GradEnd => Colour("GRAD_END");
     public Rgb GradEndHi => Colour("GRAD_END_HI");
@@ -57,6 +60,7 @@ public sealed class Palette
     // text
     public Rgb Text => Colour("TEXT");
     public Rgb Text2 => Colour("TEXT_2");
+    public Rgb TextInactive => Colour("TEXT_INACTIVE");
     public Rgb TextDisabled => Colour("TEXT_DISABLED");
     public Rgb TextOnGreen => Colour("TEXT_ON_GREEN");
     public Rgb TitleText => Colour("TITLE_TEXT");
@@ -65,6 +69,30 @@ public sealed class Palette
 
     public Rgb SkinSelection => Colour("SKIN_SELECTION");
     public Rgb ScrollThumb => Colour("SCROLL_THUMB");
+
+    // browsers: the wash of accent over the window frame, in 255ths (at the top, and far from it)
+    public double TintEdge => Value("TINT_EDGE").GetValue<double>();
+    public double TintFar => Value("TINT_FAR").GetValue<double>();
+    public Rgb FrameLineInactive => Colour("EDGE_INACTIVE_LINE");
+    public JsonNode ButtonTint => Value("EDGE_BUTTON_TINT").DeepClone();
+
+    // Steam
+    public Rgb SteamBell => Colour("STEAM_BELL");
+    public Rgb SteamSelection => Colour("STEAM_SELECTION");
+    public string SteamExtraCss => Words("STEAM_EXTRA_CSS");
+    public JsonNode Tags => Value("TAGS").DeepClone();
+
+    /// <summary>How Steam's blue-grey surfaces are tinted: what red, green and blue are multiplied by.</summary>
+    public double[] SteamSurfaceTint => _values["STEAM_SURFACE_TINT"] is JsonArray tint ? [.. tint.Select(v => v!.GetValue<double>())] : [0.86, 0.96, 1.10];
+
+    // the backdrop: files in the build folder's backdrop folder (engine\theme.py names them)
+    public string BackdropVideo => $"{Name} Backdrop.mp4";
+
+    /// <summary>The frame the app themes use for backgrounds and splash pictures.</summary>
+    public string BackdropStill => _values["BACKDROP_STILL"]?.GetValue<string>() ?? "still_0225.png";
+
+    /// <summary>The frame for the lock screen, when the theme names another.</summary>
+    public string LockScreenStill => _values["LOCKSCREEN_STILL"]?.GetValue<string>() ?? BackdropStill;
 
     /// <summary>The theme's Windows Terminal colours, in the order theme.py gives them.</summary>
     public IEnumerable<(string Name, Rgb Colour)> Terminal =>
