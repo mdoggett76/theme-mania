@@ -22,7 +22,8 @@ and its licence text at the top level of the zip), it is cut into parts like a t
 theme_files.json as "tools": {"ffmpeg": [item]}, which creator.ensure_ffmpeg downloads into <library>/ffmpeg/.
 LICENCES.txt (written here from each theme's credits) goes into the package.
 
-Staged: the app (app/ThemeMania, C#) with python/ThemeManiaEngine.exe (installer/engine_host.py, its Python side),
+Staged: the app (app/ThemeMania, C#) with ThemeManiaBuilder.exe beside it (app/ThemeMania.Builder, the build steps that
+are C#) and python/ThemeManiaEngine.exe (installer/engine_host.py, its Python side),
 and in library/ Setup-Theme.ps1, engine/, themes/ (definitions), and per built theme only what installing needs.
 The backdrop videos and sounds are NOT packaged (~1.1 GB of 1.2 GB): each is cut into parts
 in build/installer/publish/theme-files/ and described in theme_files.json, and the app downloads them when the item
@@ -56,6 +57,8 @@ if REHEARSAL and os.path.normcase(OUT) == os.path.normcase(DEFAULT_OUT):
 PACKAGE = os.path.join(OUT, "stage")         # what is packed: the program, with the shipped library inside it
 STAGE = os.path.join(PACKAGE, "library")     # the library: the app copies it to where it lives (app/ThemeMania/Paths.cs)
 APP = os.path.join(LIB, "app", "ThemeMania", "ThemeMania.csproj")
+BUILDER = os.path.join(LIB, "app", "ThemeMania.Builder", "ThemeMania.Builder.csproj")
+BUILDER_FILES = ["ThemeManiaBuilder" + end for end in (".exe", ".dll", ".deps.json", ".runtimeconfig.json")]
 ENGINE_EXE = os.path.join("python", "ThemeManiaEngine.exe")
 ISCC = os.environ.get("ISCC", r"D:\Tools\InnoSetup\6.7.4\ISCC.exe")
 RELEASE = json.load(open(os.path.join(HERE, "release.json"), encoding="utf-8"))
@@ -135,11 +138,17 @@ def freeze(ico):
 
 
 def publish_app():
-    """the app itself, with the .NET it runs on, so that a PC needs nothing installed"""
-    out = os.path.join(OUT, "app")
-    shutil.rmtree(out, ignore_errors=True)
-    subprocess.run(["dotnet", "publish", APP, "-c", "Release", "-r", "win-x64", "--self-contained", f"-p:Version={VERSION}",
-                    "-p:DebugType=none", "-o", out], check=True)
+    """the app itself, with the .NET it runs on, so that a PC needs nothing installed, and the builder, which shares it"""
+    out, builder = os.path.join(OUT, "app"), os.path.join(OUT, "builder")
+    for project, folder in ((APP, out), (BUILDER, builder)):
+        shutil.rmtree(folder, ignore_errors=True)
+        subprocess.run(["dotnet", "publish", project, "-c", "Release", "-r", "win-x64", "--self-contained", f"-p:Version={VERSION}",
+                        "-p:DebugType=none", "-o", folder], check=True)
+    for name in sorted(os.listdir(builder)):
+        if name in BUILDER_FILES:
+            shutil.copy2(os.path.join(builder, name), os.path.join(out, name))
+        elif not os.path.exists(os.path.join(out, name)):
+            sys.exit(f"the builder needs {name}, which the app does not carry")
     return out
 
 
@@ -336,7 +345,7 @@ def check_stage():
     icons = os.path.join(STAGE, "shared", "icons")
     if sorted(os.listdir(icons)) != ["machine.txt"] or os.path.getsize(os.path.join(icons, "machine.txt")):
         bad.append("shared\\icons must hold only an empty machine.txt (never this PC's icons)")
-    for need in ("ThemeMania.exe", ENGINE_EXE, "release.json"):
+    for need in ("ThemeMania.exe", *BUILDER_FILES, ENGINE_EXE, "release.json"):
         if not os.path.exists(os.path.join(PACKAGE, need)):
             bad.append(f"missing: {need}")
     if os.path.exists(os.path.join(PACKAGE, "Setup-Theme.ps1")):

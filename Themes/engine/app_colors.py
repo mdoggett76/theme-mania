@@ -1,5 +1,6 @@
-"""Colours the browser and editor themes share (Chrome, Firefox, VS Code, Notepad++), worked out from the active
-theme's palette: the window surfaces, and a syntax palette for code built from the theme's accents.
+"""Colours the browser and editor themes share, worked out from the active theme's palette: the window surfaces, and a
+syntax palette for code built from the theme's accents. Used here by the Chrome theme; Firefox, VS Code and Notepad++
+are C# and have the same sums in app/ThemeMania.Builder/AppColours.cs: change both together.
 
     python -I engine/app_colors.py      prints the syntax colours and their contrast on the editor background
 

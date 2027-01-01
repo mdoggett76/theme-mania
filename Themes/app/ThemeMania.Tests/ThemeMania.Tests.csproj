@@ -24,6 +24,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ThemeMania\ThemeMania.csproj" />
+    <ProjectReference Include="..\ThemeMania.Builder\ThemeMania.Builder.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Python-output.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

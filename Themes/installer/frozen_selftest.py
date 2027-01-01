@@ -331,6 +331,7 @@ else:
         check(os.path.exists(os.path.join(LIBRARY, "themes", slug, "user_theme.json")), f"the theme is written into the copy ({slug})")
         env = m.build_env()
         check(os.path.normcase(env.get("THEME_PYTHON", "")) == os.path.normcase(sys.executable), "the build's Python is the exe itself")
+        check(os.path.isfile(env.get("THEME_BUILDER", "")), "the builder for the C# steps is beside the app", env.get("THEME_BUILDER", ""))
         t0 = time.time()
         lines = []
         try:

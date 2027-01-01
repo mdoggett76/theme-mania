@@ -1223,10 +1223,12 @@ STEPS = [("info", "Reading the theme"), ("backdrop", "Making the backdrop"), ("a
 
 def build_env():
     """The environment the build runs in. In the packaged app the app's own exe is the engine's Python
-    (THEME_PYTHON, as for Setup-Theme.ps1), and ffmpeg is passed on if it is known."""
+    (THEME_PYTHON, as for Setup-Theme.ps1) and the steps that are C# have their program beside the app
+    (THEME_BUILDER); ffmpeg is passed on if it is known."""
     env = dict(os.environ)
     if FROZEN:
-        env["THEME_PYTHON"] = sys.executable
+        env["THEME_PYTHON"] = sys.executable                      # <the app's folder>\python\ThemeManiaEngine.exe
+        env["THEME_BUILDER"] = os.path.join(os.path.dirname(os.path.dirname(sys.executable)), "ThemeManiaBuilder.exe")
     exe = find_ffmpeg()
     if exe:
         env["THEME_FFMPEG"] = exe

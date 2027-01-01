@@ -461,3 +461,23 @@ doesn't override. Possible later: test with a shield button in a test window, or
 - The setup still writes the catalogue and sets the suite's theme, which is what the two programs follow. It now does
   so whenever a run includes the window skin, the accent colours or the backdrop, not only with their two parts.
 - The log under Apply is taller: the list keeps 70 pixels less of the window, and the log is never under 120 pixels.
+
+## Stage 4 of the suite plan: the theme engine moves to C#, a part at a time
+
+The C# parts are in `app\ThemeMania.Builder` (`ThemeManiaBuilder.exe`, packaged beside `ThemeMania.exe`, whose copy of
+.NET it shares). `Build-Theme.ps1` runs it for the steps it has and Python for the rest. `theme.py` stays the source of a
+theme's colours: the info step writes them to `build\<theme>\palette.json`, which the C# steps read.
+
+| Part | What moves | Status |
+|---|---|---|
+| 1 | Firefox, VS Code and Notepad++ themes, and the colour sums they share | Done 1 Jan 2027: every file the same as from Python, for all 15 themes and 60 made-up user themes |
+| 2 | The other parts without pictures: the catalogue, Windows Terminal, Steam, and putting the browser and editor themes in place (`app_install.py`) | Next |
+| 3 | The first parts with pictures: Edge, Chrome, Directory Opus, lock screen, screensaver | |
+| 4 | Artwork, window skin, cursor and icons | |
+| 5 | The theme creator, moving backdrops made from a picture, and previews | |
+
+Blender backdrops and sound scripts stay Python, so the package keeps its Python helper. From part 3 on, pictures are
+drawn by another library and will not be the same to the last byte: they are compared by how far their pixels differ.
+
+Each part replaces its Python in the same change, so nothing is kept twice. The one exception for now is
+`engine\app_colors.py`, which the Chrome theme needs until part 3.
