@@ -5,7 +5,7 @@ using Mania.Common.Updates;
 namespace ThemeMania;
 
 /// <summary>
-/// Theme Mania's own updates while it runs: the settings for when it looks, and the offer to restart into an update the
+/// Theme Mania's own updates while it runs: the settings for when it looks, and the offer to install an update the
 /// schedule has downloaded. As it starts, the splash screen looks (SplashWindow).
 /// </summary>
 public partial class MainWindow
@@ -25,30 +25,31 @@ public partial class MainWindow
 
     private void OfferUpdate(string version)
     {
-        UpdateReady.Content = $"Version {version} is ready: restart now";
+        UpdateReady.Content = UpdateWords.Offer(version);
         UpdateReady.IsVisible = true;
-        _tray?.Notify("Theme Mania", $"Version {version} is ready. Right-click this icon to restart into it, or leave it to go in the next time Theme Mania starts.");
+        _tray?.Notify("Theme Mania", $"Version {version} is ready. Right-click this icon to install it, or leave it to go in the next time Theme Mania starts.");
     }
 
-    private void UpdateReady_Click(object? sender, RoutedEventArgs e) => RestartToUpdate();
+    private void UpdateReady_Click(object? sender, RoutedEventArgs e) => InstallUpdate().Watch();
 
-    /// <summary>Not while a theme is being applied or the theme creator may be building: that would be cut short.</summary>
-    private void RestartToUpdate()
+    /// <summary>
+    /// The user wants the downloaded update: Theme Mania closes, is updated and opens again. Not while a theme is being applied
+    /// or the theme creator may be building, which would be cut short: it then goes in as soon as that is done.
+    /// </summary>
+    public async Task InstallUpdate()
     {
-        if (_updates?.ReadyVersion == null) return;
-        if (Applying != null || _pending != null || HasOpenWindow)
+        if (_updates?.ReadyVersion is not { } version) return;
+        UpdateReady.IsVisible = false;
+        try
         {
-            Announce(HasOpenWindow ? "Close the window that is open in Theme Mania first, then restart into the update."
-                : "A theme is being applied at the moment. Restart into the update when it has finished.", warning: true);
-            return;
+            await _updates.InstallAsync(() => Applying == null && _pending == null && !HasOpenWindow,
+                () => Announce(UpdateWords.Waiting(version, HasOpenWindow ? "you close the window that is open in Theme Mania" : "the theme has been applied")),
+                () =>
+                {
+                    Leave();
+                    return true;
+                });
         }
-        try { _updates.ApplyAfterExit(); }
-        catch (Exception e)
-        {
-            Log.Write(e);
-            Announce("The update could not be started. It is tried again the next time Theme Mania starts.", warning: true);
-            return;
-        }
-        Leave();
+        catch (Exception e) { Log.Write(e); }                // it is tried again the next time Theme Mania starts
     }
 }

@@ -381,7 +381,8 @@ public class Windows(Screens screens) : IDisposable
         public bool IsInstalled => true;
         public string? CurrentVersion => "3.1.0";
         public Task<string?> FindAsync() => Task.FromResult<string?>("3.2.0");
-        public Task DownloadAsync(Action<int>? percent) => Task.CompletedTask;
+        public TaskCompletionSource? Download;
+        public Task DownloadAsync(Action<int>? percent) => Download?.Task ?? Task.CompletedTask;
         public void ApplyAndRestart() { }
         public void ApplyAfterExit() => Applied++;
     }
@@ -409,15 +410,18 @@ public class Windows(Screens screens) : IDisposable
         await Until(() => Find<Button>(main, "UpdateReady").IsVisible);
         Assert.Contains("3.2.0", _pc.Tray!.Said.Single());
 
-        main.Command("update");                                       // refused while a window is open
-        Assert.Equal((0, false), (source.Applied, quit));
         await Save(window);
         Assert.Equal(new Mania.Common.Updates.UpdateChoices(false, Mania.Common.Updates.UpdateSchedule.Monthly), settings.Choices);
         await Until(() => main.OwnedWindows.Count == 0);
         await Draw(main, "update-offered");
         Assert.Contains(main.Menu(), i => i?.Key == "update");
-        main.Command("update");
-        Assert.Equal((1, true), (source.Applied, quit));
+        var about = new Avalonia.Controls.Window();
+        about.Show(main);
+        main.Command("update");                                       // waits while a window is open
+        Assert.Equal((0, false), (source.Applied, quit));
+        about.Close();
+        await Until(() => quit);
+        Assert.Equal(1, source.Applied);
     });
 
     [Fact]
@@ -435,6 +439,26 @@ public class Windows(Screens screens) : IDisposable
         await Until(() => Find<Button>(page, "InstallButton").IsVisible);
         Assert.Equal("Download and install", Find<Button>(page, "InstallButton").Content);
         Press(page, "InstallButton");
+        await Until(() => quit);
+        Assert.Equal(1, source.Applied);
+    });
+
+    [Fact]
+    public Task An_update_goes_in_also_when_its_window_is_closed_during_the_download() => screens.Run(async () =>
+    {
+        var source = new NewerVersion { Download = new() };
+        using var updates = new Mania.Common.Updates.ProgramUpdates(source, new(new(Path.Combine(_library.Folder, "shared")), "theme-mania"));
+        var main = _library.Window(_engine, _pc, _dialogs);
+        bool quit = false;
+        (main.Updates, main.Quit) = (updates, () => quit = true);
+        main.StartUp(false, []);
+        var window = OpenSettings(main);
+        var page = window.Administration!;
+        Press(page, "CheckButton");
+        await Until(() => Find<Button>(page, "InstallButton").IsVisible);
+        Press(page, "InstallButton");
+        window.Close();
+        source.Download.SetResult();
         await Until(() => quit);
         Assert.Equal(1, source.Applied);
     });
