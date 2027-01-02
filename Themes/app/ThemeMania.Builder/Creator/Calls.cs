@@ -11,7 +11,7 @@ namespace ThemeMania.Builder.Creator;
 
 /// <summary>
 /// What the app asks of the engine: the theme creator, the previews and the catalogue, downloads, the AI and the device lights.
-/// Disposing of it gives the lights back and stops the Ollama that was started here.
+/// Disposing of it gives the lights back and lets go of the Ollama the Mania programs share.
 /// </summary>
 public sealed partial class Calls : IDisposable
 {
@@ -82,6 +82,9 @@ public sealed partial class Calls : IDisposable
         _lights.Dispose();
         _ai.Dispose();
     }
+
+    /// <summary>Keeps the Ollama the Mania programs share running while the app is open, when it is the chosen AI.</summary>
+    public void KeepOllama() => _ai.KeepOllama();
 
     public bool Has(string call) => _calls.ContainsKey(call);
 

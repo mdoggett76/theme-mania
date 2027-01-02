@@ -60,6 +60,7 @@ public partial class App : Application
 
             var engine = new Engine(library);
             desktop.Exit += (_, _) => engine.Dispose();
+            engine.KeepOllama();
             _ = Task.Run(() =>
             {
                 if (Paths.Installed) Autostart.Refresh();

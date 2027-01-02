@@ -385,6 +385,32 @@ public sealed class Asking : IDisposable
         File.Delete(ran);
         Fails(AiFailure.Setup, "Ollama isn't running", () => ai.Ask("s", "u", Schema, typed: new("ollama", Address: "http://127.0.0.1:9")));
         Assert.False(File.Exists(ran));                              // another PC's Ollama is not ours to start
+        Assert.False(ai.OllamaRuns());                               // what the theme creator asks before it offers the AI: it starts it too
+        Assert.StartsWith("serve", File.ReadAllText(ran));
+    }
+
+    [Fact]
+    public void Ollama_is_kept_running_only_while_it_is_the_chosen_engine()
+    {
+        if (OperatingSystem.IsWindows()) return;                     // the stand-in is a script
+        Directory.CreateDirectory(Suite.OllamaFolder);
+        string exe = Path.Combine(Suite.OllamaFolder, "ollama.exe"), ran = Path.Combine(Suite.OllamaFolder, "ran");
+        File.WriteAllText(exe, $"#!/bin/sh\necho \"$1\" > \"{ran}\"\nexit 1\n");
+        File.SetUnixFileMode(exe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var setup = Sharing();
+        setup.Engine = "openai";
+        using (var ai = new AskAi(setup) { StandIn = "http://127.0.0.1:9" })
+        {
+            ai.KeepOllama();
+            Thread.Sleep(500);
+            Assert.False(File.Exists(ran));
+        }
+        setup.Engine = "ollama";
+        using (var ai = new AskAi(setup) { StandIn = "http://127.0.0.1:9" })
+        {
+            ai.KeepOllama();
+            Assert.True(SpinWait.SpinUntil(() => File.Exists(ran), TimeSpan.FromSeconds(10)));
+        }
     }
 
     // ------------------------------------------------------------------ as the app asks

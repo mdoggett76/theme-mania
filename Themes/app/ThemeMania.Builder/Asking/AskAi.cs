@@ -26,6 +26,8 @@ public sealed partial class AskAi(AiSetup setup) : IDisposable
 
     private readonly Lock _gate = new();
     private OllamaLocal? _ollama;
+    private OllamaKeeper? _keeper;
+    private bool _closed;
 
     /// <summary>For the tests: one server in the place of every service but the user's own.</summary>
     internal string? StandIn { get; init; }
@@ -35,10 +37,22 @@ public sealed partial class AskAi(AiSetup setup) : IDisposable
 
     public AiSetup Setup => setup;
 
-    /// <summary>Stops the Ollama that was started here, and only that one.</summary>
+    /// <summary>Lets go of the Ollama the Mania programs share. It stops only when none of the others is using it.</summary>
     public void Dispose()
     {
-        lock (_gate) _ollama?.Dispose();
+        lock (_gate)
+        {
+            _closed = true;
+            _keeper?.Dispose();
+            _ollama?.Dispose();
+        }
+    }
+
+    /// <summary>From now until this is disposed of, keeps the shared Ollama running whenever it is the chosen engine, whatever the other Mania programs do.</summary>
+    public void KeepOllama()
+    {
+        lock (_gate)
+            if (!_closed) _keeper ??= new(() => setup.Engine == Service.Ollama && setup.Address(Service.Ollama) == "" ? SharedOllama() : null);
     }
 
     // ------------------------------------------------------------------ problems, in words
@@ -276,19 +290,25 @@ public sealed partial class AskAi(AiSetup setup) : IDisposable
 
     private bool StartOllama(CancellationToken cancel)
     {
-        if (setup.OllamaFolder is not { } folder) return false;
-        OllamaLocal ollama;
+        if (SharedOllama() is not { } ollama) return false;
+        try { return ollama.EnsureRunningAsync(cancel).GetAwaiter().GetResult(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>The Ollama the Mania programs share; null when none of them has installed one.</summary>
+    private OllamaLocal? SharedOllama()
+    {
+        if (setup.OllamaFolder is not { } folder) return null;
         lock (_gate)
         {
+            if (_closed) return null;
             if (_ollama?.Folder != folder)
             {
                 _ollama?.Dispose();
                 _ollama = new(Web.Near, folder, "", Base(Service.Find(Service.Ollama)!));
             }
-            ollama = _ollama;
+            return _ollama;
         }
-        try { return ollama.EnsureRunningAsync(cancel).GetAwaiter().GetResult(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     private JsonObject AskOllama(AiConfig config, string system, string user, JsonObject schema, double temperature, CancellationToken cancel)
@@ -313,12 +333,11 @@ public sealed partial class AskAi(AiSetup setup) : IDisposable
         return ObjectIn(Words(((Web.Json(reply) as JsonObject)?["message"] as JsonObject)?["content"])) ?? throw NotUnderstood("Ollama");
     }
 
-    /// <summary>Whether Ollama answers, on this PC or at the address saved.</summary>
+    /// <summary>Whether Ollama answers, on this PC or at the address saved. When nothing answers on this PC, the one the Mania programs share is started first.</summary>
     public bool OllamaRuns(CancellationToken cancel = default)
     {
-        if (Web.Address(setup.Address(Service.Ollama) is { Length: > 0 } other ? other : Base(Service.Find(Service.Ollama)!), "/api/version") is not { } url) return false;
-        try { return Web.Send(HttpMethod.Get, url, OllamaWait, cancel).Status is >= 200 and < 300; }
-        catch (Exception e) when (e is UnreachableException or TooSlowException) { return false; }
+        try { return SendOllama(new(Service.Ollama, Address: setup.Address(Service.Ollama)), HttpMethod.Get, "/api/version", OllamaWait, cancel).Status is >= 200 and < 300; }
+        catch (Exception e) when (e is UnreachableException or TooSlowException or AiChatException) { return false; }
     }
 
     // ------------------------------------------------------------------ models, and checking the login details
