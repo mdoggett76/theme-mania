@@ -36,8 +36,9 @@ public static class Ai
     /// <param name="request">what the user typed: the look they want, or a change such as "a bit darker"</param>
     /// <param name="before">the answer before this one: the AI is told to change only what was asked, and what it leaves alone is kept</param>
     /// <param name="ask">asks the AI {"system", "user", "schema", "temperature"}</param>
+    /// <param name="skill">the Theme Designer skill, with what the user added to it; null for the skill as it ships</param>
     /// <returns>the colours, "description", "tags", "summary" (what the AI says it did), "notes" (what was put right here) and "history"</returns>
-    public static JsonObject Seeds(string request, JsonObject? before, Func<JsonObject, JsonNode?> ask)
+    public static JsonObject Seeds(string request, JsonObject? before, Func<JsonObject, JsonNode?> ask, AiSkill? skill = null)
     {
         request = UserThemes.OneLine(request, 2000);
         if (request == "") throw new ThemeException("Describe the look you want.");
@@ -53,7 +54,7 @@ public static class Ai
                 state += "\n\nEARLIER IN THIS SESSION (already applied; the theme above is the result):\n"
                     + string.Join("\n", history.TakeLast(6).Select(t => $"- The user asked: \"{Line(t["request"], 300)}\". You answered: {Line(t["summary"], 300)}"));
         }
-        string system = Skill.Prompt(new Dictionary<string, string> { ["now"] = state }, [now == null ? "new" : "adjusting"]);
+        string system = (skill ?? Skill).Prompt(new Dictionary<string, string> { ["now"] = state }, [now == null ? "new" : "adjusting"]);
         if (ask(new() { ["system"] = system, ["user"] = request, ["schema"] = Schema(), ["temperature"] = 0.4 }) is not JsonObject answer)
             throw new ThemeException("The AI's answer wasn't understood. Try again, or word it another way.");
 
@@ -80,7 +81,7 @@ public static class Ai
     }
 
     /// <summary>What the picture model is asked to paint: the theme's description as a calm 16:9 wallpaper in its colours.</summary>
-    public static string WallpaperPrompt(string description, JsonObject? given, string name)
+    public static string WallpaperPrompt(string description, JsonObject? given, string name, AiSkill? skill = null)
     {
         string subject = UserThemes.OneLine(description, 4000).TrimEnd('.');
         if (subject == "") subject = name.Trim() is { Length: > 0 } called ? $"A scene to suit a desktop theme called “{called}”" : "An atmospheric scene";
@@ -88,7 +89,7 @@ public static class Ai
         static string Word(Rgb c) => c.Word() switch { "black" => "near-black", "grey" => "charcoal", "white" => "pale", var word => word };
         var (surface, primary, secondary) = (seeds.Surface, seeds.Primary, seeds.Secondary);
         string accents = Word(primary) == Word(secondary) ? $"{Word(primary)} ({primary.Hex()} and {secondary.Hex()})" : $"{Word(primary)} ({primary.Hex()}) and {Word(secondary)} ({secondary.Hex()})";
-        return Skill.Prompt(new Dictionary<string, string> { ["subject"] = subject, ["base"] = Word(surface), ["base-code"] = surface.Hex(), ["accents"] = accents }, task: "wallpaper");
+        return (skill ?? Skill).Prompt(new Dictionary<string, string> { ["subject"] = subject, ["base"] = Word(surface), ["base-code"] = surface.Hex(), ["accents"] = accents }, task: "wallpaper");
     }
 
     /// <summary>Where painted pictures are kept.</summary>

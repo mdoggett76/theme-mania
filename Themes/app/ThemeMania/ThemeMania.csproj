@@ -25,14 +25,16 @@
   <!-- The code shared by the Mania programs is a git submodule in the repository's common folder. -->
   <PropertyGroup>
     <ManiaCommon>$(MSBuildThisFileDirectory)..\..\..\common\src\Mania.Common\Mania.Common.csproj</ManiaCommon>
+    <ManiaCommonAiPages>$(MSBuildThisFileDirectory)..\..\..\common\src\Mania.Common.Ai.Pages\Mania.Common.Ai.Pages.csproj</ManiaCommonAiPages>
     <ManiaCommonUpdates>$(MSBuildThisFileDirectory)..\..\..\common\src\Mania.Common.Updates\Mania.Common.Updates.csproj</ManiaCommonUpdates>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(ManiaCommon)" />
+    <ProjectReference Include="$(ManiaCommonAiPages)" />
     <ProjectReference Include="$(ManiaCommonUpdates)" />
     <ProjectReference Include="..\ThemeMania.Builder\ThemeMania.Builder.csproj" />
   </ItemGroup>
-  <Target Name="CheckCommon" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="!Exists('$(ManiaCommonUpdates)')">
+  <Target Name="CheckCommon" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="!Exists('$(ManiaCommonAiPages)')">
     <Error Text="The common folder is empty or out of date. Run: git submodule update --init" />
   </Target>
 

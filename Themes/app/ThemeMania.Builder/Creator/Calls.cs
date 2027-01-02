@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Mania.Common.Ai.Skills;
 using ThemeMania.Builder.Asking;
 using ThemeMania.Builder.Library;
 using ThemeMania.Builder.Lighting;
@@ -53,7 +54,8 @@ public sealed partial class Calls : IDisposable
             ["expand"] = Expand,
             ["check_name"] = CheckName,
             ["seeds_from_picture"] = c => Seeds.FromPicture(c.Words("path")) is var (seeds, tags, notes) ? With(seeds.Json(), ("tags", Json(tags)), ("notes", Json(notes))) : null,
-            ["seeds_from_ai"] = c => Ai.Seeds(c.Words("request"), c.Args["previous"] as JsonObject, question => Asked(() => _ai.Ask(UserThemes.Words(question["system"]), UserThemes.Words(question["user"]), question["schema"]!.AsObject(), question["temperature"]!.GetValue<double>(), cancel: c.Cancel))),
+            ["seeds_from_ai"] = c => FromAi(c, Setup.Skill(SkillLibrary.ThemeDesigner), c.Args["previous"] as JsonObject),
+            ["try_skill"] = c => FromAi(c, Setup.Skill(c.Words("skill")) with { Additions = c.Args["additions"]?.Deserialize<SkillAddition[]>() ?? [] }, null),
             ["load_theme"] = Load,
             ["make_theme"] = Make,
             ["delete_theme"] = c => Done(() => _themes.Delete(c.Words("slug"))),
@@ -64,7 +66,7 @@ public sealed partial class Calls : IDisposable
             ["video_still"] = VideoStill,
             ["backdrop_still"] = c => Done(() => Still(c).SavePng(c.Words("out"))),
             ["play_motion"] = Play,
-            ["wallpaper_prompt"] = c => Ai.WallpaperPrompt(c.Words("description"), c.Args["seeds"] as JsonObject, c.Words("name")),
+            ["wallpaper_prompt"] = c => Ai.WallpaperPrompt(c.Words("description"), c.Args["seeds"] as JsonObject, c.Words("name"), Setup.Skill(SkillLibrary.ThemeDesigner)),
             ["paint"] = Paint,
             ["ffmpeg"] = _ => new JsonObject { ["path"] = Ffmpeg.Find(library.Root)?.Path, ["download"] = FfmpegItems().Sum(i => i["size"]!.GetValue<long>()) },
             ["get_ffmpeg"] = GetFfmpeg,
@@ -101,6 +103,10 @@ public sealed partial class Calls : IDisposable
     }
 
     private static Action<long, long> Told(Call c) => (done, total) => c.Happened("progress", new() { ["done"] = done, ["total"] = total });
+
+    /// <summary>A theme's colours from the AI, going by the skill given.</summary>
+    private JsonObject FromAi(Call c, AiSkill skill, JsonObject? before) => Ai.Seeds(c.Words("request"), before, question => Asked(() => _ai.Ask(UserThemes.Words(question["system"]),
+        UserThemes.Words(question["user"]), question["schema"]!.AsObject(), question["temperature"]!.GetValue<double>(), cancel: c.Cancel)), skill);
 
     private static JsonNode Expand(Call c)
     {

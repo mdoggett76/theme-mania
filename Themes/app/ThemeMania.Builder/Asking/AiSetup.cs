@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Mania.Common.Ai;
+using Mania.Common.Ai.Skills;
 using Mania.Common.Suite;
 
 namespace ThemeMania.Builder.Asking;
@@ -40,6 +41,9 @@ public sealed class AiSetup
         _folder = shared ?? (_file.Named ? null : SharedFolder.Default);
         _shared = _folder == null ? null : new(_folder, Program);
     }
+
+    /// <summary>A skill as it is now, with what the user added to it. With nothing shared, it is as it ships.</summary>
+    public AiSkill Skill(string id) => _folder == null ? SkillLibrary.Get(Program, id) : SkillLibrary.Get(Program, id, _folder);
 
     // ------------------------------------------------------------------ Theme Mania's own file
     private static string? Text(JsonNode? node, string name) => (node as JsonObject)?[name] is JsonValue v && v.TryGetValue(out string? text) && text.Trim() is { Length: > 0 } words ? words : null;
