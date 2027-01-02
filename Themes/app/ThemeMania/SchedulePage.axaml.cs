@@ -13,10 +13,10 @@ public sealed record Choice(string Key, string Words)
 }
 
 /// <summary>
-/// Schedule…: change the theme by itself, at set times, with the sun, or a different one each day. Closes with the schedule to
-/// save, or with nothing. The rules (which theme when, sunrise and sunset) are in Schedule.cs; this is only the window.
+/// Settings > Schedule: change the theme by itself, at set times, with the sun, or a different one each day. The rules (which
+/// theme when, sunrise and sunset) are in Schedule.cs; this is only the page.
 /// </summary>
-public partial class ScheduleWindow : ManiaWindow
+public partial class SchedulePage : UserControl
 {
     private const int MaxRows = 8;
     private const string Elsewhere = "Somewhere else (type it below)";
@@ -27,25 +27,29 @@ public partial class ScheduleWindow : ManiaWindow
     private readonly Schedule _saved;
     private readonly Func<DateTime> _now;
     private readonly Dictionary<string, string> _names;
-    private readonly Dictionary<ScheduleMode, RadioButton> _modes = [];
     private readonly List<TimeRow> _rows = [];
     private readonly List<(string Slug, CheckBox Tick)> _daily = [];
     private readonly bool _ready;
     private bool _setting;
+    private string _kept = "";                   // the page as it was last kept
 
-    public ScheduleWindow(IReadOnlyList<(string Slug, string Name)> themes, Schedule saved, bool inTray, Func<DateTime>? now = null)
+    public SchedulePage(IReadOnlyList<(string Slug, string Name)> themes, Schedule saved, bool inTray, Func<DateTime>? now = null)
     {
         (_themes, _saved, _now) = (themes, saved, now ?? (() => DateTime.Now));
         _names = themes.ToDictionary(t => t.Slug, t => t.Name);
         foreach (var slug in saved.Times.Select(t => t.Theme).Concat([saved.DayTheme, saved.NightTheme]).Where(s => s.Length > 0))
             _names.TryAdd(slug, slug + " (not installed)");
         InitializeComponent();
-        NotInTray.IsVisible = !inTray;
+        (InTray, Mode) = (inTray, saved.Mode);
         foreach (var (mode, words) in Schedule.ModeLabels)
         {
             var button = new RadioButton { Content = words, GroupName = "mode", IsChecked = mode == saved.Mode };
-            button.IsCheckedChanged += (_, _) => { if (button.IsChecked == true) ShowPage(); };
-            _modes[mode] = button;
+            button.IsCheckedChanged += (_, _) => 
+            {
+                if (button.IsChecked != true) return;
+                Mode = mode;
+                ShowPage();
+            };
             Modes.Children.Add(button);
         }
         PauseCheck.IsChecked = saved.Paused;
@@ -73,7 +77,11 @@ public partial class ScheduleWindow : ManiaWindow
         }
         _ready = true;
         ShowPage();
+        _kept = Written;
     }
+
+    /// <summary>Whether Theme Mania is kept in the notification area: if not, the page says what that means.</summary>
+    public bool InTray { set => NotInTray.IsVisible = !value; }
 
     private static string Words(double number) => number.ToString("0.######", CultureInfo.InvariantCulture);
 
@@ -119,10 +127,10 @@ public partial class ScheduleWindow : ManiaWindow
         Say();
     }
 
-    // -------------------------------------------------- reading the window
-    private ScheduleMode Mode => _modes.First(m => m.Value.IsChecked == true).Key;
+    // -------------------------------------------------- reading the page
+    private ScheduleMode Mode { get; set; }
 
-    /// <summary>The schedule as the window has it now, without the rows that make no sense.</summary>
+    /// <summary>The schedule as the page has it now, without the rows that make no sense.</summary>
     public Schedule Collect()
     {
         var ticked = _daily.Where(d => d.Tick.IsChecked == true).Select(d => d.Slug).ToList();
@@ -182,7 +190,6 @@ public partial class ScheduleWindow : ManiaWindow
         if (!_ready) return;
         var schedule = Collect();
         var now = _now();
-        Problem.Say("");
         Summary.Text = schedule.Describe(now, _names, _themes.Select(t => t.Slug));
         if (schedule.Latitude is not { } lat || schedule.Longitude is not { } lon)
         {
@@ -195,15 +202,21 @@ public partial class ScheduleWindow : ManiaWindow
               $"sunset {Schedule.PcTime(set!.Value).ToString("HH:mm", CultureInfo.InvariantCulture)} (by this PC's clock).", "Good");
     }
 
-    // -------------------------------------------------- buttons
-    private void Save_Click(object? sender, RoutedEventArgs e)
-    {
-        var schedule = Collect();
-        var bad = _rows.Select(r => r.Time.Text?.Trim() ?? "").FirstOrDefault(t => t.Length > 0 && Schedule.ParseTime(t) == null);
-        var problem = schedule.Mode == ScheduleMode.Times && bad != null ? $"“{bad}” is not a time. Use 24-hour times such as 08:00 or 19:30." : schedule.Problem;
-        if (problem.Length > 0) Problem.Say(problem, "Warn");
-        else Close(schedule);
-    }
+    // -------------------------------------------------- saving
+    private string Written => Collect().Write().ToJsonString();
 
-    private void Cancel_Click(object? sender, RoutedEventArgs e) => Close();
+    public bool IsChanged => Written != _kept;
+
+    public void Kept() => _kept = Written;
+
+    /// <summary>Why this page can't be saved; empty when it can.</summary>
+    public string Problem
+    {
+        get
+        {
+            var bad = _rows.Select(r => r.Time.Text?.Trim() ?? "").FirstOrDefault(t => t.Length > 0 && Schedule.ParseTime(t) == null);
+            if (Mode == ScheduleMode.Times && bad != null) return $"“{bad}” is not a time. Use 24-hour times such as 08:00 or 19:30.";
+            return IsChanged ? Collect().Problem : "";
+        }
+    }
 }

@@ -23,6 +23,25 @@ public class Windows(Screens screens) : IDisposable
         return window;
     }
 
+    private static SettingsWindow OpenSettings(MainWindow main)
+    {
+        Press(main, "SettingsButton");
+        return Child<SettingsWindow>(main);
+    }
+
+    private static async Task Open(SettingsWindow window, string section, string picture)
+    {
+        var tabs = Find<TabControl>(window, "Tabs");
+        tabs.SelectedItem = tabs.Items.OfType<TabItem>().Single(t => (string)t.Header! == section);
+        await Draw(window, picture);
+    }
+
+    private static async Task Save(SettingsWindow window)
+    {
+        Press(window, "SaveButton");
+        await Until(() => !window.IsVisible);
+    }
+
     private static T Child<T>(Window owner) where T : Window => owner.OwnedWindows.OfType<T>().Single();
 
     // ---------------------------------------------------------------- the main window
@@ -45,52 +64,129 @@ public class Windows(Screens screens) : IDisposable
     public Task The_screensaver_delay_waits_for_the_screensaver_and_then_changes_at_once() => screens.Run(async () =>
     {
         _pc.Delay = new(false, 5, false, false);                               // another screensaver has five minutes
-        var window = await Main();
-        var (box, never, note) = (Find<TextBox>(window, "DelayBox"), Find<CheckBox>(window, "NeverCheck"), Find<TextBlock>(window, "DelayNote"));
-        Assert.Equal(("5", false, false), (box.Text, never.IsChecked, note.IsVisible));
-        void Enter(string text)
+        var main = await Main();
+        async Task<(SettingsWindow, TextBox, CheckBox, TextBlock)> Misc()
         {
-            box.Text = text;
-            box.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter });
+            var window = OpenSettings(main);
+            await Open(window, "Misc", "settings-misc");
+            return (window, Find<TextBox>(window.Misc!, "DelayBox"), Find<CheckBox>(window.Misc!, "NeverCheck"), Find<TextBlock>(window.Misc!, "DelayNote"));
         }
-        Press(window, "ApplyButton");
-        await Until(() => window.Applying == null && window.OwnedWindows.Count > 0);
+        async Task Apply()
+        {
+            Press(main, "ApplyButton");
+            await Until(() => main.Applying == null && main.OwnedWindows.Count > 0);
+            main.OwnedWindows[0].Close();
+        }
+        var (settings, box, never, note) = await Misc();
+        Assert.Equal(("5", false, true), (box.Text, never.IsChecked, note.IsVisible));
+        await Save(settings);
+        await Apply();
         Assert.Null(_pc.Delays.Single());                                      // nothing chosen: what Windows has is kept
-        window.OwnedWindows[0].Close();
 
-        Enter("15");
-        Assert.Equal(15, _library.Settings.ScreensaverDelay);
-        Assert.Equal(5, _pc.Delay.Minutes);                                    // not ours: left alone
-        Assert.Contains("when you apply", note.Text);
+        (settings, box, _, _) = await Misc();
         foreach (var wrong in new[] { "", "0", "abc", "-3", "1.5" })
         {
-            Enter(wrong);
-            Assert.Equal("15", box.Text);
-            Assert.Contains("whole number", note.Text);
+            box.Text = wrong;
+            Press(settings, "SaveButton");
+            Assert.True(settings.IsVisible);
+            Assert.Contains("whole number", Find<TextBlock>(settings, "Problem").Text);
         }
-        box.Text = "20";                                                       // typed, and Apply pressed straight away
-        Press(window, "ApplyButton");
-        await Until(() => window.Applying == null && window.OwnedWindows.Count > 0);
+        box.Text = "20";
+        await Save(settings);
+        Assert.Equal((20, 5), (_library.Settings.ScreensaverDelay, _pc.Delay.Minutes));        // not ours: left alone
+        await Apply();
         Assert.Equal(20, _pc.Delays.Last());
-        window.OwnedWindows[0].Close();
 
         _pc.Delay = new(true, 20, false, false);                               // now it is ours
+        (settings, box, never, note) = await Misc();
+        Assert.False(note.IsVisible);
         Tick(never);
-        Assert.True(_pc.Delay.Never);
-        Assert.Equal((0, false, false), (_library.Settings.ScreensaverDelay, box.IsEnabled, note.IsVisible));
-        await Draw(window, "main-never");
+        Assert.False(box.IsEnabled);
+        Press(settings, "CancelButton");
+        Assert.False(_pc.Delay.Never);                                         // cancelled: nothing has changed
+        (settings, _, never, _) = await Misc();
+        Tick(never);
+        await Save(settings);
+        Assert.Equal((0, true), (_library.Settings.ScreensaverDelay, _pc.Delay.Never));
+        (settings, box, never, _) = await Misc();
         Tick(never, false);
-        Assert.Equal((20, false, true), (_pc.Delay.Minutes, _pc.Delay.Never, box.IsEnabled));
-        Enter("45");
-        Assert.Equal(45, _pc.Delay.Minutes);
-        await Draw(window, "main-delay");
-        _pc.Delay = _pc.Delay with { Minutes = 7 };                            // changed in Windows' own settings
-        await window.Refresh();
-        Assert.Equal("7", box.Text);
-        _pc.Delay = _pc.Delay with { Fixed = true };
-        await window.Refresh();
-        Assert.Equal((false, false), (box.IsEnabled, never.IsEnabled));
-        window.Leave();
+        box.Text = "45";
+        await Save(settings);
+        Assert.Equal((45, false), (_pc.Delay.Minutes, _pc.Delay.Never));
+        _pc.Delay = _pc.Delay with { Minutes = 7, Fixed = true };              // changed in Windows, and by a policy
+        (settings, box, never, _) = await Misc();
+        Assert.Equal(("7", false, false), (box.Text, box.IsEnabled, never.IsEnabled));
+        await Save(settings);
+        main.Leave();
+    });
+
+    [Fact]
+    public Task The_settings_are_in_sections_and_kept_only_on_Save() => screens.Run(async () =>
+    {
+        var main = await Main();
+        var window = OpenSettings(main);
+        Assert.Equal(["AI Engine", "AI Skills", "Schedule", "Misc", "Administration"], Find<TabControl>(window, "Tabs").Items.OfType<TabItem>().Select(t => t.Header));
+        await Until(() => window.Ai.IsEnabled);
+        await Draw(window, "settings-ai-engine");
+        await Open(window, "AI Skills", "settings-ai-skills");
+        await Open(window, "Schedule", "settings-schedule");
+        await Open(window, "Administration", "settings-administration");
+        bool kept = _library.Settings.KeepInTray;
+        var (keep, start) = (Find<CheckBox>(window.Administration!, "KeepCheck"), Find<CheckBox>(window.Administration!, "AutostartCheck"));
+        keep.IsChecked = false;
+        Assert.True(Find<TextBlock>(window.Schedule!, "NotInTray").IsVisible);
+        Tick(start);
+        Assert.True(keep.IsChecked);                                           // it starts in the notification area, so it stays there
+        Assert.False(Find<TextBlock>(window.Schedule!, "NotInTray").IsVisible);
+        Press(window, "CancelButton");
+        Assert.Equal((kept, false), (_library.Settings.KeepInTray, _pc.Autostarts));
+
+        window = OpenSettings(main);
+        Tick(Find<CheckBox>(window.Administration!, "AutostartCheck"));
+        await Save(window);
+        Assert.Equal((true, true), (_library.Settings.KeepInTray, _pc.Autostarts));
+        Assert.DoesNotContain("schedule saved", _library.Notes);               // the schedule was not touched, so it is not started again
+        Assert.DoesNotContain(_engine.Asked, a => a.Call == "save_ai_settings");
+
+        window = OpenSettings(main);
+        await Until(() => window.Ai.IsEnabled);
+        await Open(window, "Schedule", "");
+        var modes = Find<StackPanel>(window.Schedule!, "Modes").Children.OfType<RadioButton>().ToList();
+        modes[1].IsChecked = true;                                             // at set times
+        await Open(window, "Schedule", "settings-schedule-times");
+        await Open(window, "AI Engine", "");
+        Assert.Equal("claude", Find<StackPanel>(window.Ai, "Engines").Children.OfType<RadioButton>().Single(b => b.IsChecked == true).Tag);
+        await Open(window, "Schedule", "");
+        Assert.Equal([false, true, false, false], modes.Select(m => m.IsChecked == true));       // the choice outlives a look at another section
+        await Save(window);
+        Assert.Equal(ScheduleMode.Times, _library.Settings.Schedule.Mode);
+        Assert.Contains("schedule saved", _library.Notes);
+        main.Leave();
+    });
+
+    [Fact]
+    public Task The_lights_change_as_they_are_ticked_and_Cancel_puts_them_back() => screens.Run(async () =>
+    {
+        _engine.Say("lights_there", true);
+        _engine.Say("lights_stop", new { state = "stopped", makes = new { } });
+        foreach (var call in new[] { "lights_apply", "lights_state" }) _engine.Say(call, new { state = "on", makes = new { SteelSeries = "on" } });
+        _library.Settings.CurrentTheme = "aurora";
+        var main = await Main();
+        await Until(() => main.LightsThere);
+        var window = OpenSettings(main);
+        await Open(window, "Misc", "settings-misc-lights");
+        Assert.True(Find<Border>(window.Misc!, "LightsCard").IsVisible);
+        Tick(Find<CheckBox>(window.Misc!, "LightsCheck"));
+        await Until(() => Find<TextBlock>(window.Misc!, "LightsStatus").Text?.StartsWith("SteelSeries: on.") == true);
+        await Draw(window, "settings-misc-lights-on");
+        Press(window, "CancelButton");
+        await Until(() => _engine.Asked.Any(a => a.Call == "lights_stop"));
+        Assert.False(_library.Settings.MatchLighting);
+        window = OpenSettings(main);
+        Tick(Find<CheckBox>(window.Misc!, "LightsCheck"));
+        await Save(window);
+        Assert.True(_library.Settings.MatchLighting);
+        main.Leave();
     });
 
     [Fact]
@@ -214,16 +310,22 @@ public class Windows(Screens screens) : IDisposable
             Mode = mode, Times = [new(new TimeOnly(7, 30), "aurora"), new(new TimeOnly(20, 0), "ember")], DayTheme = "aurora", NightTheme = "ember",
             Latitude = 53.48, Longitude = -2.24, Place = "Manchester", DailyThemes = ["aurora", "ember"], DailyStart = new DateOnly(2026, 1, 1),
         };
-        var window = new ScheduleWindow([("aurora", "Aurora"), ("ember", "Ember")], schedule, inTray: false, () => new DateTime(2026, 12, 31, 9, 0, 0));
+        var page = new SchedulePage([("aurora", "Aurora"), ("ember", "Ember")], schedule, inTray: false, () => new DateTime(2026, 12, 31, 9, 0, 0));
+        var window = new ManiaWindow { Width = 820, Height = 620, Content = page };
         window.Show();
         await Draw(window, "schedule-" + mode.ToString().ToLowerInvariant());
-        Assert.Equal(schedule.Write().ToJsonString(), window.Collect().Write().ToJsonString());
+        Assert.Equal(schedule.Write().ToJsonString(), page.Collect().Write().ToJsonString());
+        Assert.Equal((false, ""), (page.IsChanged, page.Problem));
         if (mode == ScheduleMode.Sun)
         {
-            Find<TextBox>(window, "LatitudeBox").Text = "91";
-            Press(window, "SaveButton");
-            Assert.True(window.IsVisible);
-            Assert.StartsWith("Choose a city", Find<TextBlock>(window, "Problem").Text);
+            Find<TextBox>(page, "LatitudeBox").Text = "91";
+            Assert.True(page.IsChanged);
+            Assert.StartsWith("Choose a city", page.Problem);
+        }
+        if (mode == ScheduleMode.Times)
+        {
+            Find<StackPanel>(page, "TimeRows").Children.OfType<StackPanel>().First().Children.OfType<TextBox>().Single().Text = "7:99";
+            Assert.StartsWith("\u201c7:99\u201d is not a time", page.Problem);
         }
         window.Close();
     });
@@ -295,13 +397,13 @@ public class Windows(Screens screens) : IDisposable
         (main.Updates, main.Quit) = (updates, () => quit = true);
         main.StartUp(true, []);
         main.ShowWindow();
-        Press(main, "UpdatesButton");
-        var window = Child<UpdatesWindow>(main);
-        Find<CheckBox>(window, "StartupCheck").IsChecked = false;
-        Find<ComboBox>(window, "ScheduleBox").SelectedIndex = 3;
-        Press(window, "CheckButton");
-        await Until(() => Find<Button>(window, "InstallButton").IsVisible);
-        await Draw(window, "updates");
+        var window = OpenSettings(main);
+        var page = window.Administration!;
+        Find<CheckBox>(page, "StartupCheck").IsChecked = false;
+        Find<ComboBox>(page, "ScheduleBox").SelectedIndex = 3;
+        Press(page, "CheckButton");
+        await Until(() => Find<Button>(page, "InstallButton").IsVisible);
+        await Open(window, "Administration", "updates");
         Assert.Null(updates.ReadyVersion);                            // nothing is downloaded before it is asked for
         await updates.LookAsync();                                    // what the schedule does
         await Until(() => Find<Button>(main, "UpdateReady").IsVisible);
@@ -309,7 +411,7 @@ public class Windows(Screens screens) : IDisposable
 
         main.Command("update");                                       // refused while a window is open
         Assert.Equal((0, false), (source.Applied, quit));
-        Press(window, "SaveButton");
+        await Save(window);
         Assert.Equal(new Mania.Common.Updates.UpdateChoices(false, Mania.Common.Updates.UpdateSchedule.Monthly), settings.Choices);
         await Until(() => main.OwnedWindows.Count == 0);
         await Draw(main, "update-offered");
@@ -327,12 +429,12 @@ public class Windows(Screens screens) : IDisposable
         bool quit = false;
         (main.Updates, main.Quit) = (updates, () => quit = true);
         main.StartUp(false, []);
-        Press(main, "UpdatesButton");
-        var window = Child<UpdatesWindow>(main);
-        Press(window, "CheckButton");
-        await Until(() => Find<Button>(window, "InstallButton").IsVisible);
-        Assert.Equal("Download and install", Find<Button>(window, "InstallButton").Content);
-        Press(window, "InstallButton");
+        var window = OpenSettings(main);
+        var page = window.Administration!;
+        Press(page, "CheckButton");
+        await Until(() => Find<Button>(page, "InstallButton").IsVisible);
+        Assert.Equal("Download and install", Find<Button>(page, "InstallButton").Content);
+        Press(page, "InstallButton");
         await Until(() => quit);
         Assert.Equal(1, source.Applied);
     });
@@ -340,21 +442,22 @@ public class Windows(Screens screens) : IDisposable
     [Fact]
     public Task The_AI_settings_save_only_what_changed() => screens.Run(async () =>
     {
-        var window = new AiSettingsWindow(_engine, _pc, _dialogs);
+        var window = new SettingsWindow(_engine, _pc, _dialogs);
+        var page = window.Ai;
         window.Show();
-        await Until(() => Find<TextBlock>(window, "CardTitle").Text == "CLAUDE");
+        await Until(() => Find<TextBlock>(page, "CardTitle").Text == "CLAUDE");
         await Draw(window, "ai-settings");
-        var openai = Find<StackPanel>(window, "Engines").Children.OfType<RadioButton>().Single(b => (string)b.Tag! == "openai");
+        var openai = Find<StackPanel>(page, "Engines").Children.OfType<RadioButton>().Single(b => (string)b.Tag! == "openai");
         openai.IsChecked = true;
-        Press(window, "CheckButton");
-        Assert.StartsWith("Paste your API key first", Find<TextBlock>(window, "Status").Text);
-        Find<TextBox>(window, "KeyBox").Text = " sk-2 ";
+        Press(page, "CheckButton");
+        Assert.StartsWith("Paste your API key first", Find<TextBlock>(page, "Status").Text);
+        Find<TextBox>(page, "KeyBox").Text = " sk-2 ";
         _engine.Say("ai_models", new[] { "small", "large" });
-        Press(window, "FindButton");
-        await Until(() => Find<TextBlock>(window, "Status").Text?.Contains("2 models found") == true);
+        Press(page, "FindButton");
+        await Until(() => Find<TextBlock>(page, "Status").Text?.Contains("2 models found") == true);
         await Draw(window, "ai-settings-openai");
-        Press(window, "OkButton");
-        await Until(() => !window.IsVisible);
+        Assert.Equal(["AI Engine", "AI Skills"], Find<TabControl>(window, "Tabs").Items.OfType<TabItem>().Select(t => t.Header));       // as the theme creator opens it
+        await Save(window);
         var saved = _engine.Last("save_ai_settings");
         Assert.Equal("""{"services":{"openai":{"key":"sk-2"}},"engine":"openai"}""", saved.ToJsonString());
     });

@@ -4,9 +4,7 @@
 
         <DockPanel Grid.Row="0" Margin="0,0,0,12">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
-                <Button x:Name="ScheduleButton" Content="Schedule…" Click="Schedule_Click" ToolTip.Tip="Change the theme by itself: at set times, with the sun, or a different one each day"/>
-                <Button x:Name="UpdatesButton" Content="Updates…" Click="Updates_Click" ToolTip.Tip="Choose when Theme Mania checks for a newer version of itself"/>
-                <Button x:Name="SettingsButton" Content="Settings…" Click="Settings_Click" ToolTip.Tip="Choose the AI the theme creator uses"/>
+                <Button x:Name="SettingsButton" Content="Settings…" Click="Settings_Click" ToolTip.Tip="The AI engine, the schedule, device lighting, the screensaver, starting with Windows and updates"/>
             </StackPanel>
             <StackPanel>
                 <Image Source="/Assets/logo.png" Height="40" HorizontalAlignment="Left" RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="Theme Mania"/>
@@ -71,27 +69,9 @@
             <TextBox x:Name="LogBox" Classes="mono" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120" VerticalContentAlignment="Top" AutomationProperties.Name="Log"/>
         </DockPanel>
 
-        <StackPanel Grid.Row="3" Margin="0,8,0,0">
-            <Button x:Name="UpdateReady" Classes="small" HorizontalAlignment="Right" Margin="0,0,0,6" IsVisible="False" Click="UpdateReady_Click"/>
-            <DockPanel x:Name="LightsBox" IsVisible="False" Margin="0,0,0,4">
-                <CheckBox x:Name="LightsCheck" DockPanel.Dock="Left" VerticalAlignment="Top" Content="Match device lighting to the theme" Click="Lights_Click"/>
-                <TextBlock x:Name="LightsStatus" Classes="hint" Margin="14,1,0,0"/>
-            </DockPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,4" Background="Transparent"
-                        ToolTip.Tip="How long the PC is left alone before the Theme Mania screensaver starts. If Windows turns the screen off sooner, you won't see it.">
-                <TextBlock VerticalAlignment="Center" Text="Start the screensaver after"/>
-                <TextBox x:Name="DelayBox" Width="52" MaxLength="4" TextAlignment="Right" LostFocus="Delay_LostFocus" KeyDown="Delay_KeyDown" AutomationProperties.Name="Minutes before the screensaver starts"/>
-                <TextBlock VerticalAlignment="Center" Text="minutes"/>
-                <CheckBox x:Name="NeverCheck" Content="Never" Margin="10,0,0,0" Click="Never_Click" AutomationProperties.Name="Never start the screensaver"/>
-                <TextBlock x:Name="DelayNote" Classes="hint" VerticalAlignment="Center" Margin="10,0,0,0"/>
-            </StackPanel>
-            <DockPanel>
-                <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Classes="hint" VerticalAlignment="Center"/>
-                <StackPanel Orientation="Horizontal" Spacing="24">
-                    <CheckBox x:Name="KeepCheck" Content="Keep Theme Mania in the notification area when closed" Click="Keep_Click"/>
-                    <CheckBox x:Name="AutostartCheck" Content="Start with Windows (in the notification area)" Click="Autostart_Click"/>
-                </StackPanel>
-            </DockPanel>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="14" Margin="0,8,0,0">
+            <Button x:Name="UpdateReady" Classes="small" IsVisible="False" Click="UpdateReady_Click"/>
+            <TextBlock x:Name="VersionText" Classes="hint" VerticalAlignment="Center"/>
         </StackPanel>
     </Grid>
 </local:ManiaWindow>

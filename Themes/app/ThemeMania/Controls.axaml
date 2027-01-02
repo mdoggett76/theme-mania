@@ -259,6 +259,24 @@
         <Setter Property="Padding" Value="16,14"/>
     </Style>
 
+    <!-- The sections of Settings, down the left as in Retro Mania. -->
+    <Style Selector="TabControl.settings TabItem">
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="MinHeight" Value="40"/>
+        <Setter Property="MinWidth" Value="170"/>
+        <Setter Property="Padding" Value="14,10,24,10"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="TabControl.settings TabItem:selected /template/ Border#PART_LayoutRoot">
+        <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+    </Style>
+    <Style Selector="TabControl.settings /template/ ContentPresenter#PART_SelectedContentHost">
+        <Setter Property="Margin" Value="24,0,0,0"/>
+    </Style>
+
     <Style Selector="ScrollViewer"><Setter Property="AllowAutoHide" Value="False"/></Style>
 
     <Style Selector="ToolTip">

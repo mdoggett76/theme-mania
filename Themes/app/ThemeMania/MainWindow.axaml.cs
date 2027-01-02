@@ -115,7 +115,6 @@ public partial class MainWindow : ManiaWindow
     public async Task Refresh(bool keepStatus = false)
     {
         if (Applying != null) return;
-        ShowDelay();
         int mine = ++_check;
         if (!keepStatus) Status.Say("Checking this PC…");
         RefreshButton.IsEnabled = false;
@@ -187,7 +186,7 @@ public partial class MainWindow : ManiaWindow
     }
 
     /// <summary>The list is as tall as its rows up to the room the window has, less what the log needs. Beyond that it scrolls.</summary>
-    private void ShareHeight() => Middle.MaxHeight = Math.Max(300, Bounds.Height - 436);
+    private void ShareHeight() => Middle.MaxHeight = Math.Max(300, Bounds.Height - 400);
 
     private static string Megabytes(double bytes) => (bytes / 1e6).ToString("0");
 
@@ -211,7 +210,6 @@ public partial class MainWindow : ManiaWindow
     public async Task<bool> Apply(ApplyJob job)
     {
         if (job.Parts.Count == 0 || Applying != null) return false;
-        TakeDelay();
         Applying = job;
         _check++;                                                              // a check still running is out of date now
         _missed.Clear();
@@ -234,7 +232,7 @@ public partial class MainWindow : ManiaWindow
             if (parts.Count > 0)
             {
                 Status.Say($"Applying {name}… (Explorer may restart)", "Good");
-                int code = await _pc.Apply(job.Theme.Slug, parts, _settings.MainScreenOnly, DelayToApply, close, Print);
+                int code = await _pc.Apply(job.Theme.Slug, parts, _settings.MainScreenOnly, _pc.ScreensaverDelay.Ours ? null : _settings.ScreensaverDelay, close, Print);
                 ok = code == 0 && _missed.Count == 0;
             }
         }
@@ -286,7 +284,6 @@ public partial class MainWindow : ManiaWindow
         base.OnClosing(e);
         if (e.Cancel || _quitting || e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown) return;
         e.Cancel = true;
-        TakeDelay();
         if (_settings.KeepInTray && EnsureTray()) HideInTray();
         else Leave();
     }

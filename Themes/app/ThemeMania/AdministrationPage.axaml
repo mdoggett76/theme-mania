@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ThemeMania.AdministrationPage">
+    <StackPanel Spacing="16">
+        <Border Classes="card">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="head" Text="STARTING AND CLOSING"/>
+                <CheckBox x:Name="KeepCheck" Content="Keep Theme Mania in the notification area when closed" IsCheckedChanged="Keep_Changed"/>
+                <CheckBox x:Name="AutostartCheck" Content="Start with Windows (in the notification area)" Click="Autostart_Click"/>
+                <TextBlock Classes="hint" Text="The schedule and device lighting work only while Theme Mania is running, so keep both ticked if you use them."/>
+            </StackPanel>
+        </Border>
+        <Border x:Name="UpdatesCard" Classes="card">
+            <StackPanel Spacing="10">
+                <TextBlock Classes="head" Text="THEME MANIA UPDATES"/>
+                <CheckBox x:Name="StartupCheck"/>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock x:Name="ScheduleLabel" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="ScheduleBox" Width="150"/>
+                </StackPanel>
+                <TextBlock x:Name="About" Classes="hint"/>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button x:Name="CheckButton" Content="Check now" Click="Check_Click"/>
+                    <Button x:Name="InstallButton" IsVisible="False" Click="Install_Click"/>
+                    <TextBlock x:Name="Status" Classes="hint" VerticalAlignment="Center"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

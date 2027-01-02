@@ -512,3 +512,13 @@ library (`Mania.Common.Ai`, `docs/ai-skills.md` in mania-common), and users can 
   but for `NaN`, which is not JSON and is no longer accepted), 3,000 picture sizes, and everything sent to both makers'
   lights for 303 sets of colours.
 - Not checked: a real AI service, real SteelSeries and Logitech devices, and a download from GitHub.
+
+## Version 3.4.0: one Settings window
+
+- Every setting is in `SettingsWindow`, laid out as Retro Mania's: sections down the left (AI Engine, AI Skills, Schedule,
+  Misc, Administration), Save and Cancel at the bottom, no title bar. Each section is a page of its own (`AiEnginePage`,
+  `AiSkills`, `SchedulePage`, `MiscPage`, `AdministrationPage`). The Schedule, Updates and AI Skills windows are gone.
+- Nothing is kept until Save, and Cancel or Escape leaves everything as it was. Two exceptions: an AI skill is kept as it is
+  saved on its page, and the device lights change as the box is ticked, to be seen (Cancel puts them back).
+- The theme creator opens the same window with the two AI sections alone.
+- The main window has only Settings… at the top and the version at the bottom; the log has the room gained.

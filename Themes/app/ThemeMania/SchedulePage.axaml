@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ThemeMania.SchedulePage">
+    <StackPanel Spacing="16">
+        <Border Classes="card">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="head" Text="SCHEDULE"/>
+                <TextBlock Classes="hint" Text="Theme Mania can change the theme for you. It does this only while it is running, so keep it in the notification area and start it with Windows (both are under Administration). A change waits while a game or film fills the screen."/>
+                <StackPanel x:Name="Modes"/>
+            </StackPanel>
+        </Border>
+        <Border Classes="card">
+            <Panel>
+                <TextBlock x:Name="OffPage" Classes="dim" Text="The theme changes only when you change it."/>
+                <StackPanel x:Name="TimesPage">
+                    <TextBlock Classes="dim" Margin="0,0,0,8" Text="At each time, the theme changes to the one beside it. Use 24-hour times, such as 08:00 and 19:30."/>
+                    <StackPanel x:Name="TimeRows" Spacing="6"/>
+                    <Button x:Name="AddButton" Classes="small" Content="Add a time" HorizontalAlignment="Left" Margin="0,8,0,0" Click="Add_Click"/>
+                </StackPanel>
+                <StackPanel x:Name="SunPage">
+                    <Grid ColumnDefinitions="110,90,Auto,90,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
+                        <TextBlock Text="From sunrise" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="DayBox" Grid.Column="1" Grid.ColumnSpan="4" Width="280" HorizontalAlignment="Left" SelectionChanged="Changed" AutomationProperties.Name="Theme from sunrise"/>
+                        <TextBlock Grid.Row="1" Text="From sunset" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="NightBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Width="280" HorizontalAlignment="Left" SelectionChanged="Changed" AutomationProperties.Name="Theme from sunset"/>
+                        <TextBlock Grid.Row="2" Text="Nearest city" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="PlaceBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="4" Width="280" HorizontalAlignment="Left" SelectionChanged="Place_SelectionChanged" AutomationProperties.Name="Nearest city"/>
+                        <TextBlock Grid.Row="3" Text="Latitude" VerticalAlignment="Center"/>
+                        <TextBox x:Name="LatitudeBox" Grid.Row="3" Grid.Column="1" TextChanged="Numbers_TextChanged" AutomationProperties.Name="Latitude"/>
+                        <TextBlock Grid.Row="3" Grid.Column="2" Text="Longitude" VerticalAlignment="Center" Margin="18,0,10,0"/>
+                        <TextBox x:Name="LongitudeBox" Grid.Row="3" Grid.Column="3" TextChanged="Numbers_TextChanged" AutomationProperties.Name="Longitude"/>
+                    </Grid>
+                    <TextBlock Classes="hint" Margin="0,8,0,4" Text="North and east are positive: London is 51.51 and -0.13. The sun's times are worked out on this PC from these two numbers; nothing is looked up and your location is not read."/>
+                    <TextBlock x:Name="SunToday" TextWrapping="Wrap"/>
+                </StackPanel>
+                <StackPanel x:Name="DailyPage">
+                    <TextBlock Classes="dim" Margin="0,0,0,8" Text="Each day at midnight the theme moves on to the next one that is ticked, in this order."/>
+                    <UniformGrid x:Name="DailyGrid" Columns="3"/>
+                </StackPanel>
+            </Panel>
+        </Border>
+        <Border Classes="card">
+            <StackPanel Spacing="8">
+                <CheckBox x:Name="PauseCheck" Content="Pause the schedule for now" Click="Pause_Click"/>
+                <TextBlock x:Name="Summary" Classes="hint"/>
+                <TextBlock x:Name="NotInTray" TextWrapping="Wrap" Foreground="{DynamicResource Warn}"
+                           Text="Theme Mania is not being kept in the notification area, so the schedule stops when Theme Mania is closed."/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -343,7 +343,7 @@ public partial class CreatorWindow : ManiaWindow
 
     private async void AiEngine_Click(object? sender, RoutedEventArgs e)
     {
-        await new AiSettingsWindow(_engine, _pc, _dialogs).ShowDialog(this);
+        await new SettingsWindow(_engine, _pc, _dialogs).ShowDialog(this);
         await RefreshAi();
         await RefreshPainter();
     }

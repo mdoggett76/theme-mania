@@ -19,14 +19,8 @@ public partial class MainWindow
         set
         {
             _updates = value;
-            UpdatesButton.IsEnabled = value != null;
             if (value != null) value.Ready += version => Dispatcher.UIThread.Post(() => OfferUpdate(version));
         }
-    }
-
-    private async void Updates_Click(object? sender, RoutedEventArgs e)
-    {
-        if (_updates != null && await new UpdatesWindow(_updates).ShowDialog<bool?>(this) == true) RestartToUpdate();
     }
 
     private void OfferUpdate(string version)

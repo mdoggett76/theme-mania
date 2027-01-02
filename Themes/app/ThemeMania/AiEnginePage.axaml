@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ThemeMania.AiEnginePage">
+    <StackPanel Spacing="16">
+        <Border Classes="card">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="head" Text="AI ENGINE"/>
+                <TextBlock Classes="hint" Text="The theme creator uses an AI for two jobs: proposing a theme's colours from your description, and painting a wallpaper. Every engine can propose colours. Only OpenAI and Google Gemini make pictures; Claude, Ollama and the others write text only."/>
+                <TextBlock Classes="hint" Text="The engine, models, keys and Ollama are shared with Retro Mania: what you set here applies there too."/>
+                <StackPanel x:Name="Engines"/>
+            </StackPanel>
+        </Border>
+        <Border Classes="card">
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="CardTitle" Classes="head"/>
+                <TextBlock x:Name="HintTop" Classes="hint"/>
+                <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                    <TextBlock x:Name="AddressLabel" Classes="dim" Text="Address" VerticalAlignment="Center"/>
+                    <TextBox x:Name="AddressBox" Grid.Column="1" Grid.ColumnSpan="2" AutomationProperties.Name="Address"/>
+                    <TextBlock x:Name="KeyLabel" Grid.Row="1" Classes="dim" Text="API key" VerticalAlignment="Center"/>
+                    <TextBox x:Name="KeyBox" Grid.Row="1" Grid.Column="1" PasswordChar="●" VerticalContentAlignment="Center" AutomationProperties.Name="API key"/>
+                    <Button x:Name="KeyButton" Grid.Row="1" Grid.Column="2" Content="Get a key…" HorizontalAlignment="Stretch" Click="Key_Click"/>
+                    <TextBlock Grid.Row="2" Classes="dim" Text="Model" VerticalAlignment="Center"/>
+                    <!-- A name can be typed as well as picked: the button opens the whole list. -->
+                    <Panel Grid.Row="2" Grid.Column="1">
+                        <TextBox x:Name="ModelBox" Padding="8,6,34,6" VerticalContentAlignment="Center" TextChanged="Model_TextChanged" AutomationProperties.Name="Model"/>
+                        <Button x:Name="ModelsButton" Classes="link" HorizontalAlignment="Right" VerticalAlignment="Center" Width="30" Height="28" HorizontalContentAlignment="Center"
+                                Click="Models_Click" AutomationProperties.Name="Choose a model">
+                            <Path Data="M 0,0 L 5,5 L 10,0" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Button>
+                    </Panel>
+                    <Button x:Name="FindButton" Grid.Row="2" Grid.Column="2" Content="Find models" HorizontalAlignment="Stretch" Click="Find_Click"/>
+                </Grid>
+                <TextBlock x:Name="ModelNote" Classes="dim"/>
+                <DockPanel HorizontalSpacing="12">
+                    <Button x:Name="CheckButton" Click="Check_Click" VerticalAlignment="Top"/>
+                    <Button x:Name="OllamaButton" Content="Get Ollama…" Click="Ollama_Click" VerticalAlignment="Top"/>
+                    <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBlock x:Name="HintBottom" Classes="hint"/>
+                <StackPanel x:Name="PictureBox" Spacing="8">
+                    <Border Height="1" Background="{DynamicResource Line}"/>
+                    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                        <TextBlock Classes="dim" Text="Picture model" VerticalAlignment="Center"/>
+                        <TextBox x:Name="ImageModelBox" Grid.Column="1" AutomationProperties.Name="Picture model"/>
+                        <TextBlock x:Name="QualityLabel" Grid.Row="1" Classes="dim" Text="Picture quality" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="QualityBox" Grid.Row="1" Grid.Column="1" Width="140" HorizontalAlignment="Left" AutomationProperties.Name="Picture quality"/>
+                    </Grid>
+                </StackPanel>
+                <TextBlock x:Name="PictureNote" Classes="hint"/>
+            </StackPanel>
+        </Border>
+        <Border Classes="card">
+            <StackPanel Spacing="6">
+                <TextBlock x:Name="UsageHead" Classes="head"/>
+                <TextBlock x:Name="UsageText" TextWrapping="Wrap"/>
+                <TextBlock Classes="hint" Text="Counted by Theme Mania: each request, each picture, and the tokens the service says it read and wrote. Tokens are what paid services charge for; the price depends on the model, so the cost itself is on your account page with the service. Ollama runs on this PC and costs nothing."/>
+            </StackPanel>
+        </Border>
+        <TextBlock Classes="hint" Margin="0,0,0,10" Text="Use is billed by the service to your account with it. The key is stored encrypted for your Windows account. What you type for the AI is sent to the service; nothing else on this PC is."/>
+    </StackPanel>
+</UserControl>

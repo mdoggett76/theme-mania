@@ -66,9 +66,9 @@ public sealed class Screens : IDisposable
         Assert.Fail("It did not happen in ten seconds. " + what);
     }
 
-    public static T Find<T>(Window window, string name) where T : Control => window.FindControl<T>(name)!;
+    public static T Find<T>(Control page, string name) where T : Control => page.FindControl<T>(name)!;
 
-    public static void Press(Window window, string name) => Press(Find<Button>(window, name));
+    public static void Press(Control page, string name) => Press(Find<Button>(page, name));
 
     public static void Press(Button button)
     {

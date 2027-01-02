@@ -1,0 +1,19 @@
+<local:ManiaWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:ThemeMania"
+        x:Class="ThemeMania.SettingsWindow" Title="Settings" Width="1060" Height="760" MinWidth="860" MinHeight="560"
+        WindowDecorations="BorderOnly" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <!-- Laid out as Retro Mania's Settings: the heading, the sections down the left, Save and Cancel at the bottom. -->
+    <DockPanel Margin="28,24">
+        <!-- No title bar and so no cross: Save and Cancel are the only ways out. The heading moves the window. -->
+        <Border DockPanel.Dock="Top" Background="Transparent" Padding="0,0,0,12" PointerPressed="Heading_PointerPressed">
+            <TextBlock Text="Settings" FontSize="28" FontWeight="Bold"/>
+        </Border>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Button x:Name="SaveButton" DockPanel.Dock="Right" Classes="primary" Content="Save" MinWidth="84" Margin="8,0,0,0" Click="Save_Click"
+                    ToolTip.Tip="Keeps your changes and closes Settings."/>
+            <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel" MinWidth="84" IsCancel="True" Click="Cancel_Click"
+                    ToolTip.Tip="Closes Settings without keeping what was typed or ticked. AI Skills are kept as you save each one."/>
+            <TextBlock x:Name="Problem" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,14,0" IsVisible="False"/>
+        </DockPanel>
+        <TabControl x:Name="Tabs" Classes="settings" TabStripPlacement="Left"/>
+    </DockPanel>
+</local:ManiaWindow>

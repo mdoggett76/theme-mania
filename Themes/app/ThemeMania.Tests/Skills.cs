@@ -8,7 +8,7 @@ using static ThemeMania.Tests.Screens;
 
 namespace ThemeMania.Tests;
 
-/// <summary>The AI Skills page the Mania programs share, in Theme Mania's window.</summary>
+/// <summary>The AI Skills page the Mania programs share, as Theme Mania's Settings has it.</summary>
 [Collection("Screens")]
 public sealed class Skills(Screens screens) : IDisposable
 {
@@ -41,7 +41,7 @@ public sealed class Skills(Screens screens) : IDisposable
     [Fact]
     public Task An_addition_is_written_tried_saved_switched_off_and_deleted() => screens.Run(async () =>
     {
-        var window = new AiSkillsWindow(_engine, _folder);
+        var window = new ManiaWindow { Width = 820, Height = 860, Content = new ScrollViewer { Content = AiSkills.Page(_engine, _folder) } };
         window.Show();
         await Draw(window, "ai-skills");
         Assert.DoesNotContain(All<Button>(window), b => b.Content as string is "Edit…" or "Delete");       // nothing that ships can be changed
@@ -76,7 +76,7 @@ public sealed class Skills(Screens screens) : IDisposable
         var part = Skill.Parts.First(p => p.CanBeCorrected);
         new SkillAdditions(_folder).Save(new(SkillLibrary.ThemeDesigner, part.Kind, "Mine", "Do it my way.") { Corrects = part.Id, Seen = ["older"] });
         new SkillAdditions(_folder).Save(new(SkillLibrary.ThemeDesigner, part.Kind, "Left over", "Old words.") { Corrects = "no-such-part", Seen = ["older"] });
-        var window = new AiSkillsWindow(_engine, _folder);
+        var window = new ManiaWindow { Width = 820, Height = 860, Content = new ScrollViewer { Content = AiSkills.Page(_engine, _folder) } };
         window.Show();
         await Draw(window, "ai-skills-check");
         Assert.DoesNotContain("Do it my way.", Told());
@@ -93,7 +93,7 @@ public sealed class Skills(Screens screens) : IDisposable
     {
         var store = new SkillAdditions(_folder);
         for (int i = 0; i < 2; i++) store.Save(new(SkillLibrary.ThemeDesigner, SkillPartKind.Topic, "Long", new('x', 1500)));
-        var window = new AiSkillsWindow(_engine, _folder);
+        var window = new ManiaWindow { Width = 820, Height = 860, Content = new ScrollViewer { Content = AiSkills.Page(_engine, _folder) } };
         window.Show();
         await Click(window, "Add a topic…");
         Box(window, "What the AI is told").Text = new('y', 1400);

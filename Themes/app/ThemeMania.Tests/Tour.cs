@@ -60,9 +60,9 @@ public class Tour(Screens screens)
         creator.Close();
         await Until(() => !creator.IsVisible);
 
-        var ai = new AiSettingsWindow(engine, pc, dialogs);
+        var ai = new SettingsWindow(engine, pc, dialogs, main);
         _ = ai.ShowDialog(main);
-        await Until(() => Find<TextBlock>(ai, "UsageText").Text?.Length > 0);
+        await Until(() => Find<TextBlock>(ai.Ai, "UsageText").Text?.Length > 0);
         await Draw(ai, "tour-ai");
         ai.Close();
         await Until(() => !ai.IsVisible);

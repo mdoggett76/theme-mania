@@ -34,7 +34,10 @@ public partial class MainWindow
         catch (Exception e) when (e is EngineException or OperationCanceledException) { Log.Write("suite: " + e.Message); }
     }
 
-    private void Settings_Click(object? sender, RoutedEventArgs e) => new AiSettingsWindow(_engine, _pc, _dialogs).ShowDialog(this).Watch();
+    private async void Settings_Click(object? sender, RoutedEventArgs e)
+    {
+        if (await new SettingsWindow(_engine, _pc, _dialogs, this).ShowDialog<bool?>(this) == true) RestartToUpdate();
+    }
 
     private void Preview_Click(object? sender, RoutedEventArgs e) => Preview().Watch();
 

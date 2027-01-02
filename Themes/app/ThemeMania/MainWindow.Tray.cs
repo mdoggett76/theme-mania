@@ -48,12 +48,10 @@ public partial class MainWindow
 
     private void SetUpOptions()
     {
-        KeepCheck.IsChecked = _settings.KeepInTray;
-        AutostartCheck.IsChecked = _pc.StartsWithWindows;
         // Which screens get the backdrop is only asked where there is more than one.
         MonitorsBox.IsVisible = _pc.ScreenCount > 1;
         MonitorsChoice.SelectedIndex = _settings.MainScreenOnly ? 1 : 0;
-        LightsCheck.IsChecked = LightsBox.IsVisible = _settings.MatchLighting;
+        LightsThere = _settings.MatchLighting;
         _lookAtClock.Tick += (_, _) => { LookAtSchedule(); UpdateTip(); };
         _lookAtLights.Tick += (_, _) => Lights("lights_state").Watch();
     }
@@ -301,12 +299,6 @@ public partial class MainWindow
         return Task.CompletedTask;
     }
 
-    private async void Schedule_Click(object? sender, RoutedEventArgs e)
-    {
-        var window = new ScheduleWindow(_themes.Select(t => (t.Slug, t.Name)).ToList(), _settings.Schedule, _settings.KeepInTray, Now);
-        if (await window.ShowDialog<Schedule?>(this) is { } saved) SaveSchedule(saved);
-    }
-
     public void SaveSchedule(Schedule schedule)
     {
         _settings.Schedule = schedule;
@@ -317,27 +309,16 @@ public partial class MainWindow
     }
 
     // -------------------------------------------------- the options
-    private void Keep_Click(object? sender, RoutedEventArgs e)
-    {
-        _settings.KeepInTray = KeepCheck.IsChecked == true;
-        if (!_started) return;
-        if (_settings.KeepInTray) EnsureTray();
-        else StopTray();
-    }
+    public AppSettings Settings => _settings;
 
-    private async void Autostart_Click(object? sender, RoutedEventArgs e)
+    public IReadOnlyList<(string Slug, string Name)> ThemeNames => _themes.Select(t => (t.Slug, t.Name)).ToList();
+
+    public void KeepInTray(bool keep)
     {
-        bool on = AutostartCheck.IsChecked == true;
-        try { await _pc.StartWithWindows(on); }
-        catch (Exception problem)
-        {
-            AutostartCheck.IsChecked = _pc.StartsWithWindows;
-            await Tell($"The Startup shortcut could not be {(on ? "made" : "removed")}:\n\n{problem.Message}", warning: true);
-            return;
-        }
-        if (!on || KeepCheck.IsChecked == true) return;
-        KeepCheck.IsChecked = true;                                                      // started in the notification area, it should stay there
-        Keep_Click(null, e);
+        _settings.KeepInTray = keep;
+        if (!_started) return;
+        if (keep) EnsureTray();
+        else StopTray();
     }
 
     private void Monitors_SelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -352,7 +333,8 @@ public partial class MainWindow
         try
         {
             if (!_settings.MatchLighting && (await _engine.Ask("lights_there"))?.GetValue<bool>() != true) return;
-            LightsBox.IsVisible = true;
+            LightsThere = true;
+            LightsChanged?.Invoke();
             await ApplyLights();
         }
         catch (Exception e) when (e is EngineException or OperationCanceledException) { Log.Write("lighting: " + e.Message); }
@@ -362,12 +344,26 @@ public partial class MainWindow
     {
         if (!_settings.MatchLighting) return;
         if (_settings.CurrentTheme is { Length: > 0 } theme) await Lights("lights_apply", new { slug = theme });
-        else LightsStatus.Say("The lights will change the next time a theme is applied.");
+        else SayLights("The lights will change the next time a theme is applied.");
     }
 
-    private async void Lights_Click(object? sender, RoutedEventArgs e)
+    /// <summary>A device whose lights can be set is here (or the user has asked for that before).</summary>
+    public bool LightsThere { get; private set; }
+
+    /// <summary>How the lights are doing, and the colour for it. Shown in Settings > Misc.</summary>
+    public (string Words, string Colour) LightsSaid { get; private set; } = ("", "Muted");
+
+    public event Action? LightsChanged;
+
+    private void SayLights(string words, string colour = "Muted")
     {
-        _settings.MatchLighting = LightsCheck.IsChecked == true;
+        LightsSaid = (words, colour);
+        LightsChanged?.Invoke();
+    }
+
+    public async Task MatchLights(bool on)
+    {
+        _settings.MatchLighting = on;
         if (_settings.MatchLighting) await ApplyLights();
         else await Lights("lights_stop", new { remove = true });
     }
@@ -378,12 +374,12 @@ public partial class MainWindow
         {
             var report = (await _engine.Ask(call, args))!.AsObject();
             var (words, warning) = LightWords(report, _settings.MatchLighting);
-            if (_settings.CurrentTheme.Length > 0 || !_settings.MatchLighting) LightsStatus.Say(words, warning ? "Warn" : "Muted");
+            if (_settings.CurrentTheme.Length > 0 || !_settings.MatchLighting) SayLights(words, warning ? "Warn" : "Muted");
         }
         catch (Exception e) when (e is EngineException or OperationCanceledException)
         {
             Log.Write("lighting: " + e.Message);
-            LightsStatus.Say("could not be started", "Warn");
+            SayLights("The lights could not be started.", "Warn");
         }
         // The programs that own the lights come and go: the status is kept up to date while they are followed.
         if (_quitting) return;

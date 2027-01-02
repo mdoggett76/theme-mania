@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Mania.Common.Suite;
 
 namespace ThemeMania;
 
@@ -11,16 +10,15 @@ namespace ThemeMania;
 /// their engine, models and keys. Theme Mania has one engine for everything, so the picture model and quality are shown only
 /// when it is one that makes pictures.
 ///
-/// Nothing is saved until the window closes (OK, Escape or the X all save). Keys are shown masked and never written to a log.
+/// Nothing is kept until Save. Keys are shown masked and never written to a log.
 /// </summary>
-public partial class AiSettingsWindow : ManiaWindow
+public partial class AiEnginePage : UserControl
 {
     private const string OllamaPage = "https://ollama.com/download";
     private static readonly string[] Qualities = ["low", "medium", "high", "xhigh", "max", "auto"];
 
     private readonly IEngine _engine;
     private readonly Pc _pc;
-    private readonly Dialogs _dialogs;
     private readonly Dictionary<string, JsonObject> _services = [];            // each service as hello describes it
     private readonly Dictionary<string, Dictionary<string, string>> _fields = [], _was = [];
     private readonly Dictionary<string, IReadOnlyList<string>> _found = [];     // the models a service listed
@@ -28,23 +26,21 @@ public partial class AiSettingsWindow : ManiaWindow
     private IReadOnlyList<string> _ollama = [], _claude = [], _painters = [];
     private string _defaultOllama = "", _chosenBefore = "", _qualityBefore = "";
     private string? _shown;
-    private bool _busy, _saved;
+    private bool _busy;
 
-    public AiSettingsWindow(IEngine engine, Pc pc, Dialogs dialogs)
+    public AiEnginePage(IEngine engine, Pc pc)
     {
-        (_engine, _pc, _dialogs) = (engine, pc, dialogs);
+        (_engine, _pc) = (engine, pc);
         InitializeComponent();
         QualityBox.ItemsSource = Qualities;
         UsageHead.Text = "AI USE IN " + DateTime.Now.ToString("MMMM yyyy", CultureInfo.InvariantCulture).ToUpperInvariant();
         IsEnabled = false;                                    // until it is filled, a moment later
-        Opened += (_, _) => Fill().Watch();
     }
 
     private static string Text(JsonNode? node) => node?.GetValue<string>() ?? "";
 
-    private void Skills_Click(object? sender, RoutedEventArgs e) => new AiSkillsWindow(_engine, SharedFolder.Default).ShowDialog(this).Watch();
-
-    private async Task Fill()
+    /// <summary>Asks the engine for the settings and shows them. Called once, as the window opens.</summary>
+    public async Task Fill()
     {
         try
         {
@@ -77,7 +73,6 @@ public partial class AiSettingsWindow : ManiaWindow
         }
         catch (Exception e) when (e is EngineException or OperationCanceledException)
         {
-            _saved = true;                                    // nothing was read, so there is nothing to save
             IsEnabled = true;
             Status.Say(e is EngineException known ? known.Words : e.Message, "Warn");
             return;
@@ -249,41 +244,26 @@ public partial class AiSettingsWindow : ManiaWindow
     }, _ => Status.Say("Ollama isn't running on this PC. Start Ollama, then press Check again. If it isn't installed yet, press Get Ollama… for its download page, install it, " +
                        "and come back here. Retro Mania can also install it for all the Mania programs, in its Settings > AI Engine.", "Warn"));
 
-    // -------------------------------------------------- saving, when the window closes
-    private void Ok_Click(object? sender, RoutedEventArgs e) => Close();
-
-    protected override void OnClosing(WindowClosingEventArgs e)
+    // -------------------------------------------------- saving
+    /// <summary>Saves what has changed. Gives the reason when that fails.</summary>
+    public async Task<string?> Save()
     {
-        base.OnClosing(e);
-        if (e.Cancel || _saved || _shown == null) return;
-        e.Cancel = true;
-        SaveAndClose().Watch();
-    }
-
-    private async Task SaveAndClose()
-    {
-        if (!IsEnabled) return;                                    // it is being saved
-        IsEnabled = false;
+        if (_shown == null) return null;                           // nothing was read, so there is nothing to save
         Collect();
         var changed = new JsonObject();
         foreach (var (service, fields) in _fields)
             foreach (var (name, value) in fields.Where(f => f.Value != _was[service][f.Key]))
                 (changed[service] ??= new JsonObject())[name] = value;
-        var engine = Engines.Children.OfType<RadioButton>().First(b => b.IsChecked == true).Tag as string;
-        var quality = QualityBox.SelectedItem as string;
-        try
-        {
-            var args = new JsonObject { ["services"] = changed };
-            if (engine != _chosenBefore) args["engine"] = engine;
-            if (_shown == "openai" && quality != _qualityBefore) args["image_quality"] = quality;
-            if (changed.Count > 0 || args.Count > 1) await _engine.Ask("save_ai_settings", args);
-        }
-        catch (Exception e) when (e is EngineException or OperationCanceledException)
-        {
-            IsEnabled = true;
-            await _dialogs.Tell(this, $"The AI settings could not be saved:\n\n{e.Message}", warning: true);
-        }
-        _saved = true;
-        Close();
+        var engine = _shown;
+        var quality = QualityBox.SelectedItem as string ?? "";
+        var args = new JsonObject { ["services"] = changed };
+        if (engine != _chosenBefore) args["engine"] = engine;
+        if (_shown == "openai" && quality != _qualityBefore) args["image_quality"] = quality;
+        if (changed.Count == 0 && args.Count == 1) return null;
+        try { await _engine.Ask("save_ai_settings", args); }
+        catch (Exception e) when (e is EngineException or OperationCanceledException) { return e.Message; }
+        foreach (var (service, fields) in _fields) _was[service] = new Dictionary<string, string>(fields);
+        (_chosenBefore, _qualityBefore) = (engine, quality);
+        return null;
     }
 }
