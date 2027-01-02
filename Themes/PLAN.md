@@ -522,3 +522,6 @@ library (`Mania.Common.Ai`, `docs/ai-skills.md` in mania-common), and users can 
   saved on its page, and the device lights change as the box is ticked, to be seen (Cancel puts them back).
 - The theme creator opens the same window with the two AI sections alone.
 - The main window has only Settings… at the top and the version at the bottom; the log has the room gained.
+- The Ollama the Mania programs share is started with Theme Mania when it is the chosen AI, and looked after every 10 seconds
+  (`AskAi.KeepOllama`). It stops when the last Mania program using it closes: see mania-common's `docs/suite-contract.md`.
+- "Download and install" closes, updates and reopens the program by itself (mania-common's `ProgramUpdates`).

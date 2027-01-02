@@ -87,6 +87,9 @@ public sealed class Engine : IEngine, IDisposable
         }
     }
 
+    /// <summary>Keeps the Ollama the Mania programs share running while the app is open, when it is the chosen AI.</summary>
+    public void KeepOllama() => _calls.KeepOllama();
+
     /// <summary>Stops what is still going on, such as a download, then gives the lights back and stops what was started. Waits a while for that.</summary>
     public void Dispose()
     {
