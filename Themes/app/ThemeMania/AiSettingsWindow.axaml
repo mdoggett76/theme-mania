@@ -8,7 +8,10 @@
         </DockPanel>
         <ScrollViewer Margin="18,14,6,0">
             <StackPanel Margin="0,0,16,0">
-                <TextBlock Classes="head" Text="AI ENGINE"/>
+                <DockPanel>
+                    <Button x:Name="SkillsButton" DockPanel.Dock="Right" Content="AI Skills…" Click="Skills_Click" ToolTip.Tip="Read what the AI is told, and add your own"/>
+                    <TextBlock Classes="head" Text="AI ENGINE" VerticalAlignment="Center"/>
+                </DockPanel>
                 <TextBlock Classes="dim" Margin="0,2,0,8" Text="The theme creator uses an AI for two jobs: proposing a theme's colours from your description, and painting a wallpaper. Every engine can propose colours. Only OpenAI and Google Gemini make pictures; Claude, Ollama and the others write text only."/>
                 <StackPanel x:Name="Engines"/>
                 <Border Classes="card" Margin="0,12,0,0">

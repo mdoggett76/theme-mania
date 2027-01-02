@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Mania.Common.Suite;
 
 namespace ThemeMania;
 
@@ -40,6 +41,8 @@ public partial class AiSettingsWindow : ManiaWindow
     }
 
     private static string Text(JsonNode? node) => node?.GetValue<string>() ?? "";
+
+    private void Skills_Click(object? sender, RoutedEventArgs e) => new AiSkillsWindow(_engine, SharedFolder.Default).ShowDialog(this).Watch();
 
     private async Task Fill()
     {

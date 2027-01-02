@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mania.Common.Ai;
+using Mania.Common.Ai.Skills;
 using Mania.Common.Suite;
 using ThemeMania.Builder;
 using ThemeMania.Builder.Asking;
@@ -404,6 +406,27 @@ public sealed class Asking : IDisposable
         Assert.Throws<AiChatException>(() => Call(calls, "ai_check", """{"service":"openai","fields":{}}"""));
         Assert.Throws<ArgumentException>(() => Call(calls, "save_ai_settings", """{"services":{"openai":{"colour":"red"}}}"""));
         Assert.Empty(_server.Requests);
+    }
+
+    [Fact]
+    public void The_users_additions_to_the_skill_reach_the_ai()
+    {
+        static SkillAddition Mine(string text) => new(SkillLibrary.ThemeDesigner, SkillPartKind.Instruction, "", text);
+        Assert.Empty(_setup.Skill(SkillLibrary.ThemeDesigner).Additions);
+        new SkillAdditions(Suite).Save(Mine("Always use teal."));
+        Assert.Contains("Always use teal.", Sharing().Skill(SkillLibrary.ThemeDesigner).Prompt(new Dictionary<string, string> { ["now"] = "" }));
+
+        // The page tries a skill with additions that are not saved, which go to the engine as JSON.
+        var given = JsonSerializer.SerializeToNode(new[] { Mine("Never use teal.") with { Corrects = "scope", Seen = ["a"] } })!;
+        var back = given.Deserialize<SkillAddition[]>()!.Single();
+        Assert.Equal(("Never use teal.", "scope", "a"), (back.Text, back.Corrects, back.Seen.Single()));
+        string asked = "";
+        try { Ai.Seeds("a sea", null, q => { asked = q["system"]!.GetValue<string>(); return null; }, _setup.Skill(SkillLibrary.ThemeDesigner) with { Additions = [Mine("Never use teal.")] }); }
+        catch (Exception e) when (e is not Xunit.Sdk.XunitException) { }            // the stand-in gives no answer
+        Assert.Contains("Never use teal.", asked);
+        _setup.Engine = "openai";
+        var problem = Assert.Throws<ThemeException>(() => Call(App(), "try_skill", new JsonObject { ["skill"] = SkillLibrary.ThemeDesigner, ["request"] = "a sea", ["additions"] = given }.ToJsonString()));
+        Assert.Contains("OpenAI needs your API key", problem.Message);
     }
 
     [Theory]
