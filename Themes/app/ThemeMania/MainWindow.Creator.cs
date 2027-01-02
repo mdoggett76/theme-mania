@@ -36,7 +36,7 @@ public partial class MainWindow
 
     private async void Settings_Click(object? sender, RoutedEventArgs e)
     {
-        if (await new SettingsWindow(_engine, _pc, _dialogs, this).ShowDialog<bool?>(this) == true) RestartToUpdate();
+        await new SettingsWindow(_engine, _pc, _dialogs, this).ShowDialog(this);
     }
 
     private void Preview_Click(object? sender, RoutedEventArgs e) => Preview().Watch();
