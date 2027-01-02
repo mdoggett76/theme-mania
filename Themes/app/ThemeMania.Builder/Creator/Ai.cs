@@ -1,41 +1,17 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Mania.Common.Ai.Skills;
+using ThemeMania.Builder.Asking;
 using ThemeMania.Builder.Library;
 
 namespace ThemeMania.Builder.Creator;
 
-/// <summary>What the theme creator says to the AI, and what it makes of the answer. Asking it is AskAi's part.</summary>
+/// <summary>
+/// What the theme creator says to the AI (the common Theme Designer skill), and what it makes of the answer. Asking it is AskAi's part.
+/// </summary>
 public static class Ai
 {
-    private const string Designer = """
-        You are the colour designer inside the theme creator of Theme Mania, a Windows app that builds a whole desktop theme (window frames, taskbar, Start menu, cursor, icons, browser and file-manager colours) from five colours.
-        The user describes the look they want in plain words, sometimes with a picture; you answer with JSON only, matching the schema.
-
-        The five colours, each a six digit code such as "#1A2B3C":
-        - surface: the colour of window frames, menus and the taskbar. It MUST be dark (themes are dark only): a deep, quiet shade whose brightest channel is between 14 and 34 out of 255, usually tinted with the theme's mood (navy, maroon, forest, charcoal). Lighter and darker surfaces are worked out from it.
-        - primary: the main accent: highlights, the Start button, title text, the left end of the taskbar's gradient. Bright and clear, so that it stands out on the surface (at least 4.5 to 1). It may be near white for an icy or snowy theme.
-        - secondary: the other end of the gradient, also used for selections and the Windows accent colour. A clearly different colour from primary, or a much deeper shade of a neighbouring hue; it may be darker than primary but must not be near black.
-        - alert: the close button and warnings of failure. Usually a clear red; when primary or secondary is already red or orange, choose a colour that stands apart from them instead (a pale near-white tint or a strong violet, for example).
-        - text: the main text on the surface: near white, at most faintly tinted. Dimmer text shades are worked out from it.
-
-        Also answer:
-        - description: one sentence for the theme list, in plain English, such as "Thunderstorm theme in dark blues and purples with bright lightning-yellow highlights." No colour codes.
-        - tags: three to six single lower-case words for the theme list: always "dark", then the main colour words (blue, purple, yellow ...) and one or two subject words (nature, space, city, retro ...).
-        - summary: one or two short sentences telling the user what you chose or changed, without colour codes.
-
-        The app checks every colour afterwards and corrects any that would make text hard to read, so keep to the mood rather than playing safe with greys.
-        If the user asks for something that is not a colour (pictures, fonts, sounds, layout), do what you can with the colours and say so in the summary.
-        """;
-
-    private const string NewTheme = "\nThis is a new theme: give all five colours, the description and the tags. Never answer null.";
-
-    private const string FollowUp = """
-
-        The user is adjusting a theme they already have. Change ONLY what the request asks for or clearly implies ("a bit darker" changes surface; "warmer accents" changes primary and secondary). For every colour you leave alone answer null. Answer null for description unless the request changes what the theme is about, and an empty tags list to keep the tags.
-
-        THE THEME NOW:
-
-        """;
+    private static readonly AiSkill Skill = SkillLibrary.Get(AiSetup.Program, SkillLibrary.ThemeDesigner);
 
     /// <summary>The form of the AI's answer: colours are "#RRGGBB", or null for "leave it as it is".</summary>
     private static JsonObject Schema()
@@ -66,17 +42,18 @@ public static class Ai
         request = UserThemes.OneLine(request, 2000);
         if (request == "") throw new ThemeException("Describe the look you want.");
         var now = before is { Count: > 0 } ? Creator.Seeds.Clean(before) : null;
-        string description = Line(before?["description"]), system = Designer + "\n" + NewTheme;
+        string description = Line(before?["description"]), state = "";
         var tags = UserThemes.CleanTags(before?["tags"]);
         List<JsonObject> history = [.. (before?["history"] as JsonArray ?? []).OfType<JsonObject>()];
         if (now != null)
         {
-            system = Designer + "\n" + FollowUp + string.Join(", ", Creator.Seeds.Names.Select(n => $"{n} {now[n].Hex()}"))
+            state = "\nTHE THEME NOW:\n" + string.Join(", ", Creator.Seeds.Names.Select(n => $"{n} {now[n].Hex()}"))
                 + $"\ndescription: {(description == "" ? "(none yet)" : description)}\ntags: {(tags.Count == 0 ? "(none yet)" : string.Join(", ", tags))}";
             if (history.Count > 0)
-                system += "\n\nEARLIER IN THIS SESSION (already applied; the theme above is the result):\n"
+                state += "\n\nEARLIER IN THIS SESSION (already applied; the theme above is the result):\n"
                     + string.Join("\n", history.TakeLast(6).Select(t => $"- The user asked: \"{Line(t["request"], 300)}\". You answered: {Line(t["summary"], 300)}"));
         }
+        string system = Skill.Prompt(new Dictionary<string, string> { ["now"] = state }, [now == null ? "new" : "adjusting"]);
         if (ask(new() { ["system"] = system, ["user"] = request, ["schema"] = Schema(), ["temperature"] = 0.4 }) is not JsonObject answer)
             throw new ThemeException("The AI's answer wasn't understood. Try again, or word it another way.");
 
@@ -111,8 +88,7 @@ public static class Ai
         static string Word(Rgb c) => c.Word() switch { "black" => "near-black", "grey" => "charcoal", "white" => "pale", var word => word };
         var (surface, primary, secondary) = (seeds.Surface, seeds.Primary, seeds.Secondary);
         string accents = Word(primary) == Word(secondary) ? $"{Word(primary)} ({primary.Hex()} and {secondary.Hex()})" : $"{Word(primary)} ({primary.Hex()}) and {Word(secondary)} ({secondary.Hex()})";
-        return $"{subject}. A wide 16:9 desktop wallpaper. Colours: a dark {Word(surface)} base ({surface.Hex()}) with {accents} as the main colours. Calm, uncluttered composition, with the lower "
-            + "third darker and quieter so that a taskbar and desktop icons stay easy to read. No text, letters, numbers, logos, watermarks, borders or frames. Richly detailed and atmospheric.";
+        return Skill.Prompt(new Dictionary<string, string> { ["subject"] = subject, ["base"] = Word(surface), ["base-code"] = surface.Hex(), ["accents"] = accents }, task: "wallpaper");
     }
 
     /// <summary>Where painted pictures are kept.</summary>

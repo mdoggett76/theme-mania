@@ -25,6 +25,9 @@ public sealed record AiConfig(string Service, string? Key = null, string Model =
 /// </summary>
 public sealed class AiSetup
 {
+    /// <summary>This program, by its id in the suite.</summary>
+    public const string Program = "theme-mania";
+
     private static readonly Secrets Own = new("ThemeMania secrets v1");
 
     private readonly SettingsFile _file;
@@ -35,7 +38,7 @@ public sealed class AiSetup
     {
         _file = file ?? new();
         _folder = shared ?? (_file.Named ? null : SharedFolder.Default);
-        _shared = _folder == null ? null : new(_folder, "theme-mania");
+        _shared = _folder == null ? null : new(_folder, Program);
     }
 
     // ------------------------------------------------------------------ Theme Mania's own file
