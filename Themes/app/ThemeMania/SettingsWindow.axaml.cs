@@ -40,7 +40,9 @@ public partial class SettingsWindow : ManiaWindow
             Administration.KeepChanged += keep => Schedule.InTray = keep;
             Administration.Install += () =>
             {
-                if (IsVisible) SaveAndClose(restart: true).Watch();                    // closed meanwhile: the main window offers the restart
+                // It goes in once this window has closed: now, or after the user has put right what can't be saved.
+                main.InstallUpdate().Watch();
+                if (IsVisible) SaveAndClose().Watch();
             };
             Add("Schedule", Schedule);
             Add("Misc", Misc);
@@ -66,7 +68,7 @@ public partial class SettingsWindow : ManiaWindow
 
     private void Cancel_Click(object? sender, RoutedEventArgs e) => Close();
 
-    private async Task SaveAndClose(bool restart = false)
+    private async Task SaveAndClose()
     {
         if (_saving) return;
         _saving = true;
@@ -80,7 +82,7 @@ public partial class SettingsWindow : ManiaWindow
         }
         if (!saved) return;
         Misc?.Keep();
-        Close(restart);
+        Close();
     }
 
     /// <summary>Saves what has changed. False, with its section shown and the reason given, when something can't be kept.</summary>

@@ -67,7 +67,7 @@ public partial class AdministrationPage : UserControl
     }
 
     // -------------------------------------------------- updates
-    /// <summary>An update is downloaded and the user wants it now: keep the settings, close, and restart into it.</summary>
+    /// <summary>An update the user chose is downloaded: keep the settings, close, and have it installed. Raised also when this window is closed.</summary>
     public event Action? Install;
 
     public bool SaveUpdates()
@@ -100,6 +100,10 @@ public partial class AdministrationPage : UserControl
         }));
         CheckButton.IsEnabled = InstallButton.IsEnabled = true;
         if (answer != UpdateAnswer.Ready) Status.Say(UpdateWords.NotDownloaded, "Warn");
-        else Install?.Invoke();
+        else
+        {
+            Status.Say(UpdateWords.Installing(Program, _updates.AvailableVersion));
+            Install?.Invoke();
+        }
     }
 }
