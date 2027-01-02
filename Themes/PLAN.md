@@ -495,6 +495,9 @@ Version 3.1.0 (1 Jan 2027) is the first release with all five parts.
 Version 3.2.0 (1 Jan 2027) adds the AI, device lights and downloads in C#, the suite's shared update check, and the
 setting for when the screensaver starts.
 
+Version 3.3.0 (2 Jan 2027) adds the AI Skills window: what the theme creator's AI is told comes from the suite's skills
+library (`Mania.Common.Ai`, `docs/ai-skills.md` in mania-common), and users can add to it there.
+
 ## After stage 4: the AI, the device lights and downloads in C#
 
 - Done 1 Jan 2027, not released yet. They are in `ThemeMania.Builder`: `Asking\` (the AI), `Lighting\` (SteelSeries and
